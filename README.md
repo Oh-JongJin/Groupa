@@ -72,7 +72,7 @@
 - Windows 10 ~ (64비트)
 
 **사용 방법**
-1. [Releases](https://github.com/Oh-JongJin/Groupa/releases) 페이지에서 최신 버전 다운로드
+1. [Releases](https://github.com/Oh-JongJin/Groupa/releases) 페이지에서 최신 버전의 `Groupa_vX.Y.Z_Windows.zip` 다운로드
 2. 원하는 폴더에 압축 해제
 3. `Groupa.exe` 파일을 작업 표시줄로 이동
 4. 작업 표시줄에서 클릭하여 사용
@@ -85,6 +85,32 @@ dotnet publish -c Release -r win-x64
 ```
 
 출력 경로: `bin/Release/net8.0-windows/win-x64/publish/Groupa.exe`
+
+## macOS
+v1.4.0부터 macOS용도 함께 배포합니다. 메뉴 막대 아이콘을 클릭하면 같은 팝업이 뜹니다.
+
+**요구 사항**
+- macOS 13 이상 (Apple Silicon / Intel)
+
+**사용 방법**
+1. [Releases](https://github.com/Oh-JongJin/Groupa/releases) 페이지에서 `Groupa_vX.Y.Z_macOS.zip` 다운로드
+2. 압축을 풀고 `Groupa.app`을 응용 프로그램 폴더로 이동
+3. 처음 열 때 "확인되지 않은 개발자" 경고가 뜨면 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**
+4. 메뉴 막대의 Groupa 아이콘을 클릭하여 사용 (우클릭: 그룹 설정 / 환경 설정 / 종료)
+
+**Windows 버전과 다른 점**
+- 팝업이 작업 표시줄 대신 메뉴 막대 아이콘 아래에 표시됩니다
+- 그룹 설정에서 파일을 끌어다 놓아 추가하는 기능은 없습니다 ([추가 ▾] 메뉴 사용)
+- 순서 변경 단축키는 `Option+↑` / `Option+↓`, 실행 취소는 `Cmd+Z`도 가능합니다
+- 설정 파일은 `~/Library/Application Support/Groupa`에 같은 형식으로 저장됩니다
+
+**소스에서 빌드** (Xcode 필요)
+```bash
+cd macos
+./build.sh
+```
+
+출력 경로: `macos/build/Groupa.app`
 
 ## Configuration
 설정 파일은 `%LOCALAPPDATA%\Groupa` 폴더에 저장됩니다 (첫 실행 시 자동 생성). 보통은 그룹 설정과 환경 설정 창에서 편집하면 됩니다.

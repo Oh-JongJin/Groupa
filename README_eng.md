@@ -72,7 +72,7 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 - Windows 10 or later (64-bit)
 
 **How to Use**
-1. Download the latest version from [Releases](https://github.com/Oh-JongJin/Groupa/releases)
+1. Download the latest `Groupa_vX.Y.Z_Windows.zip` from [Releases](https://github.com/Oh-JongJin/Groupa/releases)
 2. Extract to any folder
 3. Move `Groupa.exe` to the taskbar
 4. Click on the taskbar to use
@@ -85,6 +85,32 @@ dotnet publish -c Release -r win-x64
 ```
 
 Output: `bin/Release/net8.0-windows/win-x64/publish/Groupa.exe`
+
+## macOS
+A macOS build ships alongside Windows from v1.4.0. Click the menu bar icon to get the same popup.
+
+**Requirements**
+- macOS 13 or later (Apple Silicon / Intel)
+
+**How to Use**
+1. Download `Groupa_vX.Y.Z_macOS.zip` from [Releases](https://github.com/Oh-JongJin/Groupa/releases)
+2. Unzip and move `Groupa.app` to the Applications folder
+3. If macOS warns about an unidentified developer on first launch, go to **System Settings → Privacy & Security → Open Anyway**
+4. Click the Groupa icon in the menu bar (right-click: Group Settings / Preferences / Quit)
+
+**Differences from the Windows version**
+- The popup appears below the menu bar icon instead of above the taskbar
+- Group Settings has no drag-in from Finder (use the [Add ▾] menu)
+- Reorder with `Option+↑` / `Option+↓`; `Cmd+Z` also undoes a quick delete
+- Settings files are stored in `~/Library/Application Support/Groupa` in the same format
+
+**Build from source** (requires Xcode)
+```bash
+cd macos
+./build.sh
+```
+
+Output: `macos/build/Groupa.app`
 
 ## Configuration
 Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first run). Normally you edit them through the Group Settings and Preferences windows.
