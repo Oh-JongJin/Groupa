@@ -16,3 +16,7 @@ publish/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+## macOS (Swift)
+macos/.build/
+macos/build/
