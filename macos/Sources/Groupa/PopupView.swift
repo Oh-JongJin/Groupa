@@ -1,0 +1,233 @@
+import SwiftUI
+
+struct PopupView: View {
+    @ObservedObject var model: PopupModel
+
+    private let rowHeight: CGFloat = 34
+    private let maxListHeight: CGFloat = 408
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            content
+            Divider()
+            if let undo = model.pendingUndo {
+                undoBar(undo)
+            } else {
+                footer
+            }
+        }
+        .frame(width: 280)
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        if model.groups.count > 1 {
+            Picker("", selection: $model.groupIndex) {
+                ForEach(model.groups.indices, id: \.self) { index in
+                    Text(model.groups[index].name).tag(index)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(10)
+        } else {
+            Text(model.groups.first?.name ?? "Groupa")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let error = model.loadError {
+            Text(L("설정 불러오기 실패", "Failed to load config") + "\n" + error)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(20)
+        } else if model.items.isEmpty {
+            VStack(spacing: 10) {
+                Text(L("이 그룹에 등록된 앱이 없습니다.", "No apps in this group yet."))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button(L("앱 추가", "Add App")) { model.onOpenEditor(model.groupIndex) }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(20)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
+                            ItemRow(
+                                item: item,
+                                index: index,
+                                isSelected: model.selection == index,
+                                height: rowHeight,
+                                onHover: { inside in
+                                    if inside {
+                                        model.selection = index
+                                    } else if model.selection == index {
+                                        // Mouse left the row: drop the highlight instead of leaving it behind.
+                                        model.selection = nil
+                                    }
+                                },
+                                onClick: { model.launch(index) },
+                                onDelete: { model.delete(item.id) })
+                            .id(item.id)
+                            .onDrag {
+                                model.draggingID = item.id
+                                return NSItemProvider(object: item.id.uuidString as NSString)
+                            }
+                            .onDrop(of: [.text], delegate: ReorderDropDelegate(targetID: item.id, model: model))
+                        }
+                    }
+                    .padding(.vertical, 5)
+                }
+                .frame(height: min(CGFloat(model.items.count) * rowHeight + 10, maxListHeight))
+                .onChange(of: model.selection) { selection in
+                    if let selection, model.items.indices.contains(selection) {
+                        proxy.scrollTo(model.items[selection].id)
+                    }
+                }
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 4) {
+            Button { model.onOpenEditor(model.groupIndex) } label: {
+                Label(L("그룹 설정", "Group Settings"), systemImage: "square.grid.2x2")
+            }
+            Button { model.onOpenPreferences() } label: {
+                Label(L("환경 설정", "Preferences"), systemImage: "gearshape")
+            }
+        }
+        .buttonStyle(FooterButtonStyle())
+        .padding(5)
+    }
+
+    private func undoBar(_ undo: PopupModel.PendingUndo) -> some View {
+        HStack(spacing: 4) {
+            Text(String(format: L("'%@' 삭제됨", "Removed '%@'"), undo.item.name))
+                .font(.callout)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.leading, 9)
+            Spacer(minLength: 4)
+            Button(L("실행 취소", "Undo")) { model.undoDelete() }
+                .buttonStyle(FooterButtonStyle(fillsWidth: false, prominent: true))
+        }
+        .padding(5)
+    }
+}
+
+private struct ReorderDropDelegate: DropDelegate {
+    let targetID: UUID
+    let model: PopupModel
+
+    func validateDrop(info: DropInfo) -> Bool { model.draggingID != nil }
+
+    func dropEntered(info: DropInfo) {
+        withAnimation(.easeInOut(duration: 0.15)) { model.moveDragged(onto: targetID) }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        model.endDrag()
+        return true
+    }
+}
+
+/// Text button that highlights on hover, like the item rows.
+private struct FooterButtonStyle: ButtonStyle {
+    var fillsWidth = true
+    var prominent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        FooterButtonBody(configuration: configuration, fillsWidth: fillsWidth, prominent: prominent)
+    }
+
+    private struct FooterButtonBody: View {
+        let configuration: Configuration
+        let fillsWidth: Bool
+        let prominent: Bool
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .font(.callout)
+                .foregroundStyle(prominent ? AnyShapeStyle(Color.accentColor)
+                                 : AnyShapeStyle(isHovered ? .primary : .secondary))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.primary.opacity(configuration.isPressed ? 0.18 : (isHovered ? 0.1 : 0))))
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+private struct ItemRow: View {
+    let item: LaunchItem
+    let index: Int
+    let isSelected: Bool
+    let height: CGFloat
+    let onHover: (Bool) -> Void
+    let onClick: () -> Void
+    let onDelete: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: item.icon)
+                .resizable()
+                .frame(width: 22, height: 22)
+            Text(item.name)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 4)
+            if isHovered {
+                Button(action: onDelete) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("삭제", "Remove"))
+            } else if index < 9 {
+                Text("\(index + 1)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tertiary))
+                    .frame(width: 20)
+            }
+        }
+        .foregroundStyle(isSelected ? .white : .primary)
+        .opacity(item.isAvailable ? 1 : 0.45)
+        .padding(.leading, 9)
+        .padding(.trailing, 4)
+        .frame(height: height - 2)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(isSelected ? Color.accentColor : .clear))
+        .padding(.horizontal, 5)
+        .frame(height: height)
+        .contentShape(Rectangle())
+        .onHover { inside in
+            isHovered = inside
+            onHover(inside)
+        }
+        .onTapGesture(perform: onClick)
+    }
+}

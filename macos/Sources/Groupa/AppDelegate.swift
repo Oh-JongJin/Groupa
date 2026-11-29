@@ -1,0 +1,329 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
+    private var statusItem: NSStatusItem!
+    private let popover = NSPopover()
+    private let model = PopupModel()
+    private var prefs = ConfigStore.loadPreferences()
+
+    private var popupKeyMonitor: Any?
+    private var editorKeyMonitor: Any?
+    /// Invisible window the popover hangs from when it opens at the mouse cursor.
+    private var cursorAnchor: NSWindow?
+
+    private var editorWindow: NSWindow?
+    private var editorModel: EditorModel?
+    private var preferencesWindow: NSWindow?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = makeMainMenu()
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            button.image = NSImage(systemSymbolName: "square.grid.2x2.fill", accessibilityDescription: "Groupa")
+            button.target = self
+            button.action = #selector(statusItemClicked)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+
+        let host = NSHostingController(rootView: PopupView(model: model))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+        popover.behavior = .transient
+        popover.delegate = self
+
+        model.onClose = { [weak self] in self?.popover.performClose(nil) }
+        model.onOpenEditor = { [weak self] index in self?.openEditor(groupIndex: index) }
+        model.onOpenPreferences = { [weak self] in self?.openPreferences() }
+        HotkeyManager.shared.onPressed = { [weak self] in self?.hotkeyPressed() }
+
+        applyPreferences()
+        handleDebugArguments()
+    }
+
+    /// Opening the app again (Finder, Spotlight) while it is running shows the popup.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { showPopover(atCursor: false) }
+        return true
+    }
+
+    private func handleDebugArguments() {
+        let args = CommandLine.arguments
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            if args.contains("--show") { self?.showPopover(atCursor: false) }
+            if args.contains("--show-at-cursor") { self?.showPopover(atCursor: true) }
+            if args.contains("--settings") { self?.openEditor(groupIndex: 0) }
+            if args.contains("--preferences") { self?.openPreferences() }
+        }
+    }
+
+    // MARK: - Preferences
+
+    /// Applies theme, language and hotkey to the running app.
+    func applyPreferences() {
+        switch prefs.theme {
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        default: NSApp.appearance = nil
+        }
+
+        Lang.forced = prefs.language == "system" ? nil : prefs.language
+
+        if prefs.hotkeyEnabled {
+            if !HotkeyManager.shared.register(modifiers: prefs.hotkeyModifiers, key: prefs.hotkeyKey) {
+                NSLog("Groupa: could not register hotkey %@+%@", prefs.hotkeyModifiers, prefs.hotkeyKey)
+            }
+        } else {
+            HotkeyManager.shared.unregister()
+        }
+    }
+
+    // MARK: - Status item
+
+    @objc private func statusItemClicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            popover.performClose(nil)
+            let menu = NSMenu()
+            menu.addItem(withTitle: L("그룹 설정", "Group Settings"), action: #selector(menuOpenEditor), keyEquivalent: "").target = self
+            menu.addItem(withTitle: L("환경 설정", "Preferences"), action: #selector(menuOpenPreferences), keyEquivalent: ",").target = self
+            menu.addItem(.separator())
+            menu.addItem(withTitle: L("종료", "Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            statusItem.menu = menu
+            statusItem.button?.performClick(nil)
+            statusItem.menu = nil
+        } else if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            showPopover(atCursor: false)
+        }
+    }
+
+    @objc private func menuOpenEditor() { openEditor(groupIndex: model.groupIndex) }
+    @objc private func menuOpenPreferences() { openPreferences() }
+
+    private func hotkeyPressed() {
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            showPopover(atCursor: prefs.popupPosition == "cursor")
+        }
+    }
+
+    // MARK: - Popup
+
+    private func showPopover(atCursor: Bool) {
+        guard !popover.isShown else { return }
+        model.reload() // pick up edits made to config.json
+        // The menu bar can have a different appearance from the app; follow the app's theme.
+        popover.appearance = NSApp.effectiveAppearance
+        NSApp.activate(ignoringOtherApps: true)
+
+        if atCursor {
+            let mouse = NSEvent.mouseLocation
+            let anchor = NSWindow(
+                contentRect: NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1),
+                styleMask: .borderless, backing: .buffered, defer: false)
+            anchor.isOpaque = false
+            anchor.backgroundColor = .clear
+            anchor.level = .popUpMenu
+            anchor.isReleasedWhenClosed = false
+            anchor.orderFront(nil)
+            cursorAnchor = anchor
+            if let view = anchor.contentView {
+                popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+            }
+        } else if let button = statusItem.button {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        guard popupKeyMonitor == nil else { return }
+        popupKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handlePopupKey(event) ? nil : event
+        }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        if let popupKeyMonitor {
+            NSEvent.removeMonitor(popupKeyMonitor)
+        }
+        popupKeyMonitor = nil
+        cursorAnchor?.orderOut(nil)
+        cursorAnchor = nil
+    }
+
+    /// Mirrors the Windows popup: Up/Down, Enter, 1-9, Left/Right and Ctrl+Tab, Ctrl/Cmd+Z, Esc.
+    private func handlePopupKey(_ event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
+
+        if (mods == .command || mods == .control), event.charactersIgnoringModifiers == "z" {
+            model.undoDelete()
+            return true
+        }
+        if mods == .command, event.charactersIgnoringModifiers == "," {
+            openPreferences()
+            return true
+        }
+        if event.keyCode == 48, mods.contains(.control) { // Tab
+            model.switchGroup(mods.contains(.shift) ? -1 : 1)
+            return true
+        }
+
+        guard mods.isEmpty else { return false }
+
+        switch event.keyCode {
+        case 125: model.moveSelection(1); return true
+        case 126: model.moveSelection(-1); return true
+        case 123: model.switchGroup(-1); return true
+        case 124: model.switchGroup(1); return true
+        case 36, 76: model.launchSelection(); return true
+        case 53: popover.performClose(nil); return true
+        default: break
+        }
+
+        if let chars = event.charactersIgnoringModifiers, let digit = Int(chars), (1...9).contains(digit) {
+            model.launch(digit - 1)
+            return true
+        }
+        return false
+    }
+
+    // MARK: - Group settings window
+
+    private func openEditor(groupIndex: Int) {
+        popover.performClose(nil)
+        if let editorWindow {
+            present(editorWindow)
+            return
+        }
+
+        let editorModel = EditorModel(groupIndex: groupIndex)
+        let view = EditorView(model: editorModel) { [weak self] in self?.editorWindow?.close() }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = L("그룹 설정", "Group Settings")
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(NSSize(width: 520, height: 580))
+        window.minSize = NSSize(width: 400, height: 380)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+
+        self.editorModel = editorModel
+        editorWindow = window
+        editorKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handleEditorKey(event) ? nil : event
+        }
+        present(window)
+    }
+
+    /// F2 rename, Delete remove, Option+Up/Down reorder — only while the list (not a text field) has focus.
+    private func handleEditorKey(_ event: NSEvent) -> Bool {
+        guard let window = editorWindow, event.window === window, let model = editorModel,
+              !(window.firstResponder is NSText), model.selectedIndex != nil else { return false }
+        let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
+
+        switch (event.keyCode, mods) {
+        case (120, []): model.renameSelected(); return true      // F2
+        case (51, []), (117, []): model.removeSelected(); return true // Delete, Forward Delete
+        case (126, .option): model.moveSelected(-1); return true
+        case (125, .option): model.moveSelected(1); return true
+        default: return false
+        }
+    }
+
+    // MARK: - Preferences window
+
+    private func openPreferences() {
+        popover.performClose(nil)
+        if let preferencesWindow {
+            present(preferencesWindow)
+            return
+        }
+
+        let view = PreferencesView(
+            prefs: prefs,
+            onSave: { [weak self] newPrefs in
+                guard let self else { return }
+                do {
+                    try ConfigStore.save(newPrefs)
+                    self.prefs = newPrefs
+                } catch {
+                    Dialogs.error(error.localizedDescription)
+                }
+                self.preferencesWindow?.close()
+            },
+            onCancel: { [weak self] in self?.preferencesWindow?.close() })
+
+        let host = NSHostingController(rootView: view)
+        host.sizingOptions = .preferredContentSize
+        let window = NSWindow(contentViewController: host)
+        window.title = L("환경 설정", "Preferences")
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+
+        preferencesWindow = window
+        present(window)
+    }
+
+    private func present(_ window: NSWindow) {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        if window === editorWindow {
+            if let editorKeyMonitor {
+                NSEvent.removeMonitor(editorKeyMonitor)
+            }
+            editorKeyMonitor = nil
+            editorWindow = nil
+            editorModel = nil
+        } else if window === preferencesWindow {
+            preferencesWindow = nil
+            // Also restores the hotkey that recording may have unregistered.
+            applyPreferences()
+        }
+    }
+
+    // MARK: - Main menu
+
+    /// Not visible (menu bar app), but provides the standard shortcuts for text fields and windows.
+    private func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Quit Groupa", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        main.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowItem.submenu = windowMenu
+        main.addItem(windowItem)
+
+        return main
+    }
+}
