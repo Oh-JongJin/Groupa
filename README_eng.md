@@ -26,12 +26,46 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 ![Groupa Demo](docs/howtouse.gif)
 
 ## Features
-- Popup appears right above the taskbar icon
-- Automatically follows Windows dark/light mode
+- Popup appears right above the taskbar icon (multi-monitor and centered taskbars supported)
+- Organize apps into multiple groups
+- Add apps, files, folders, and URLs
+- Dark/light themes — follows Windows live while running, with high contrast support
 - Auto-detects OS display language (English / 한국어)
+- Theme and language can be set in Preferences and apply as soon as you save
+- Open the popup with a global hotkey (background mode, Beta)
 - Single exe, no installation required
-- Built-in settings editor to add, remove, and reorder apps
 
+### Popup
+- Fully usable from the keyboard (see shortcuts below)
+- Quick delete with the ✕ button on an item — undo for 6 seconds
+- Empty groups show guidance and an Add App button
+- Close with `Esc`, a click outside, or another click on the taskbar icon
+
+### Group Settings
+- Drag files in from Explorer to add them, drag items to reorder
+- [Add ▾] menu for app or file / folder / URL
+- Right-click item menu, rename (leave empty to restore the automatic name)
+- Built-in Windows apps such as Calculator and Notepad show their Start menu name automatically
+
+## Keyboard Shortcuts
+**Popup**
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓` | Move between items |
+| `Enter` | Launch the selected item |
+| `1` – `9` | Launch the item at that position |
+| `←` / `→`, `Ctrl+Tab` / `Ctrl+Shift+Tab` | Switch groups |
+| `Ctrl+Z` | Undo a quick delete |
+| `Esc` | Close the popup |
+
+**Group Settings**
+
+| Key | Action |
+| --- | --- |
+| `F2` | Rename |
+| `Del` | Remove the item |
+| `Alt+↑` / `Alt+↓` | Reorder |
 
 ## Installation
 **Requirements**
@@ -53,21 +87,40 @@ dotnet publish -c Release -r win-x64
 Output: `bin/Release/net8.0-windows/win-x64/publish/Groupa.exe`
 
 ## Configuration
-Apps are stored in `config.json` (auto-generated on first run):
+Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first run). Normally you edit them through the Group Settings and Preferences windows.
+
+**`config.json`** — groups and apps
 
 ```json
 {
-  "group_name": "Groupa",
-  "apps": [
-    { "name": "", "path": "C:\\Windows\\System32\\notepad.exe" },
-    { "name": "", "path": "calc.exe" },
-    { "name": "", "path": "C:\\Windows\\explorer.exe" }
+  "groups": [
+    {
+      "group_name": "Groupa",
+      "apps": [
+        { "name": "", "path": "C:\\Windows\\System32\\notepad.exe" },
+        { "name": "", "path": "calc.exe" },
+        { "name": "", "path": "https://github.com" }
+      ]
+    }
   ]
 }
 ```
 
 - `name` — Leave empty for auto-detection (follows OS language), or set a custom name
-- `path` — Full path or filename (searches PATH automatically)
+- `path` — Full path, filename (searches PATH automatically), folder, or URL
+- The older single-group format (`group_name` + `apps`) is converted automatically
+
+**`preferences.json`** — preferences
+
+| Key | Values | Default |
+| --- | --- | --- |
+| `theme` | `system` / `dark` / `light` | `system` |
+| `language` | `system` / `ko` / `en` | `system` |
+| `hotkey_enabled` | Global hotkey + tray background mode | `false` |
+| `hotkey_modifiers`, `hotkey_key` | Hotkey combination | `Ctrl+Shift` + `G` |
+| `popup_position` | Where the popup opens from the hotkey: `taskbar` (above the taskbar icon) / `cursor` (at the mouse cursor) | `taskbar` |
+
+> Opening from the taskbar or tray icon always places the popup above the icon, regardless of `popup_position`.
 
 ## Tech Stack
 - .NET 8.0 / WPF

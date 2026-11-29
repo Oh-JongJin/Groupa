@@ -26,12 +26,46 @@
 ![Groupa Demo](docs/howtouse.gif)
 
 ## Features
-- 작업 표시줄 아이콘 바로 위에 팝업이 표시됨
-- Windows 다크/라이트 모드 자동 감지
+- 작업 표시줄 아이콘 바로 위에 팝업이 표시됨 (멀티 모니터, 가운데 정렬 작업 표시줄 지원)
+- 여러 그룹으로 앱을 나누어 관리
+- 앱, 파일, 폴더, URL 등록 가능
+- 다크/라이트 테마 — Windows 설정을 실행 중에도 따라가며, 고대비 모드 지원
 - OS 표시 언어에 따라 한국어/영어 자동 전환
+- 테마와 언어는 환경 설정에서 직접 지정할 수 있고 저장 즉시 적용
+- 글로벌 단축키로 팝업 열기 (백그라운드 실행, Beta)
 - 단일 exe, 별도 설치 불필요
-- GUI 설정 에디터로 앱 추가/삭제/정렬 가능
 
+### 팝업
+- 키보드만으로 탐색하고 실행 가능 (아래 단축키 참고)
+- 항목의 ✕ 버튼으로 빠른 삭제 — 6초 동안 실행 취소 가능
+- 빈 그룹에서는 안내와 함께 앱 추가 버튼 표시
+- `Esc`, 팝업 바깥 클릭, 작업 표시줄 아이콘 재클릭으로 닫기
+
+### 그룹 설정
+- 탐색기에서 파일을 끌어다 놓아 추가, 항목을 끌어서 순서 변경
+- [추가 ▾] 메뉴에서 앱 또는 파일 / 폴더 / URL 추가
+- 항목 우클릭 메뉴, 이름 변경 (비워두면 자동 이름으로 복원)
+- 계산기, 메모장 같은 Windows 기본 앱은 시작 메뉴에 표시되는 이름으로 자동 표시
+
+## Keyboard Shortcuts
+**팝업**
+
+| 키 | 동작 |
+| --- | --- |
+| `↑` / `↓` | 항목 이동 |
+| `Enter` | 선택한 항목 실행 |
+| `1` ~ `9` | 해당 순서의 항목 바로 실행 |
+| `←` / `→`, `Ctrl+Tab` / `Ctrl+Shift+Tab` | 그룹 전환 |
+| `Ctrl+Z` | 빠른 삭제 실행 취소 |
+| `Esc` | 팝업 닫기 |
+
+**그룹 설정**
+
+| 키 | 동작 |
+| --- | --- |
+| `F2` | 이름 변경 |
+| `Del` | 항목 삭제 |
+| `Alt+↑` / `Alt+↓` | 순서 변경 |
 
 ## Installation
 **요구 사항**
@@ -53,21 +87,40 @@ dotnet publish -c Release -r win-x64
 출력 경로: `bin/Release/net8.0-windows/win-x64/publish/Groupa.exe`
 
 ## Configuration
-앱 목록은 `config.json`에 저장됩니다 (첫 실행 시 자동 생성):
+설정 파일은 `%LOCALAPPDATA%\Groupa` 폴더에 저장됩니다 (첫 실행 시 자동 생성). 보통은 그룹 설정과 환경 설정 창에서 편집하면 됩니다.
+
+**`config.json`** — 그룹과 앱 목록
 
 ```json
 {
-  "group_name": "Groupa",
-  "apps": [
-    { "name": "", "path": "C:\\Windows\\System32\\notepad.exe" },
-    { "name": "", "path": "calc.exe" },
-    { "name": "", "path": "C:\\Windows\\explorer.exe" }
+  "groups": [
+    {
+      "group_name": "Groupa",
+      "apps": [
+        { "name": "", "path": "C:\\Windows\\System32\\notepad.exe" },
+        { "name": "", "path": "calc.exe" },
+        { "name": "", "path": "https://github.com" }
+      ]
+    }
   ]
 }
 ```
 
 - `name` — 비워두면 OS 언어에 맞게 자동 감지, 직접 입력하면 커스텀 이름 사용
-- `path` — 전체 경로 또는 파일명 (PATH 자동 검색)
+- `path` — 전체 경로, 파일명 (PATH 자동 검색), 폴더 또는 URL
+- 이전 버전의 단일 그룹 형식(`group_name` + `apps`)은 자동으로 변환됩니다
+
+**`preferences.json`** — 환경 설정
+
+| 키 | 값 | 기본값 |
+| --- | --- | --- |
+| `theme` | `system` / `dark` / `light` | `system` |
+| `language` | `system` / `ko` / `en` | `system` |
+| `hotkey_enabled` | 글로벌 단축키 + 트레이 백그라운드 실행 | `false` |
+| `hotkey_modifiers`, `hotkey_key` | 단축키 조합 | `Ctrl+Shift` + `G` |
+| `popup_position` | 단축키로 열 때의 팝업 위치: `taskbar`(작업 표시줄 아이콘 위) / `cursor`(마우스 커서 위치) | `taskbar` |
+
+> 작업 표시줄이나 트레이 아이콘을 클릭해 열 때는 `popup_position`과 관계없이 항상 아이콘 위에 표시됩니다.
 
 ## Tech Stack
 - .NET 8.0 / WPF
