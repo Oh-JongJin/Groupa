@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="0.1.0"
+# Release builds pass the tag version in VERSION.
+VERSION="${VERSION:-0.1.0}"
 APP="build/Groupa.app"
 ARCHS=(--arch arm64 --arch x86_64)
 

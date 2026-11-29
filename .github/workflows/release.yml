@@ -1,0 +1,92 @@
+name: Build and release
+
+# Pull requests: build both platforms (nothing is published).
+# Tags like v1.4.0: build both platforms and publish a GitHub Release with the zips.
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check that the tag matches the project version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content JumpListLauncher.csproj)).Project.PropertyGroup.Version
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          if ($version -ne $tag) {
+            Write-Error "Tag v$tag does not match <Version>$version</Version> in JumpListLauncher.csproj"
+            exit 1
+          }
+
+      - name: Publish
+        run: dotnet publish JumpListLauncher.csproj -c Release -r win-x64
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path bin/Release/net8.0-windows/win-x64/publish/Groupa.exe -DestinationPath Groupa_Windows.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: Groupa_Windows.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            export VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          ./macos/build.sh
+
+      - name: Package
+        run: ditto -c -k --keepParent macos/build/Groupa.app Groupa_macOS.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: Groupa_macOS.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mv dist/Groupa_Windows.zip "Groupa_${TAG}_Windows.zip"
+          mv dist/Groupa_macOS.zip "Groupa_${TAG}_macOS.zip"
+          # Keep a release (and its notes) that was already written for this tag.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Groupa $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" "Groupa_${TAG}_Windows.zip" "Groupa_${TAG}_macOS.zip" --clobber
