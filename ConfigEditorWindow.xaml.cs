@@ -182,14 +182,6 @@ public partial class ConfigEditorWindow : Window
     /// WPF's ComboBox only reacts to the wheel when it has keyboard focus, which it doesn't when the
     /// editor first opens. Step through groups whenever the mouse is over it (dropdown closed).
     /// </summary>
-    private void CmbGroup_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
-    {
-        if (CmbGroup.IsDropDownOpen || CmbGroup.Items.Count == 0) return;
-        var next = CmbGroup.SelectedIndex + (e.Delta > 0 ? -1 : 1);
-        CmbGroup.SelectedIndex = Math.Clamp(next, 0, CmbGroup.Items.Count - 1);
-        e.Handled = true;
-    }
-
     private void LoadGroupApps(int index)
     {
         if (index < 0 || index >= _config.Groups.Count) return;

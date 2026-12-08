@@ -186,6 +186,38 @@
     </Style>
 
     <!-- ===== Context menu (group editor) ===== -->
+    <!-- ===== Tool tips (app-wide): theme colors instead of the light system tooltip ===== -->
+    <Style TargetType="ToolTip">
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource ItemForeground}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <!-- Even margin around the box: room for the shadow on every side, whatever the placement -->
+                    <Border Margin="4" Background="{DynamicResource EditorInputBg}"
+                            BorderBrush="{DynamicResource EditorBorderColor}" BorderThickness="1"
+                            CornerRadius="4" Padding="8,5" MaxWidth="360">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.25"/>
+                        </Border.Effect>
+                        <ContentPresenter>
+                            <ContentPresenter.Resources>
+                                <!-- Plain string content: wrap long text (e.g. long paths) -->
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                    <Setter Property="LineHeight" Value="17"/>
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="ContextMenu">
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="HasDropShadow" Value="False"/>

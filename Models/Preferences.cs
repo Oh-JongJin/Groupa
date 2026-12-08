@@ -17,10 +17,20 @@ public class Preferences
     public string Language { get; set; } = "system";
 
     /// <summary>
-    /// Enable global hotkey + system tray background mode
+    /// Stay resident in the system tray (background mode): the popup opens faster
+    /// </summary>
+    [JsonPropertyName("background_enabled")]
+    public bool BackgroundEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Enable the global hotkey (requires background mode, so it implies it)
     /// </summary>
     [JsonPropertyName("hotkey_enabled")]
     public bool HotkeyEnabled { get; set; } = false;
+
+    /// <summary>Background mode is on: chosen directly, or implied by the hotkey.</summary>
+    [JsonIgnore]
+    public bool RunInBackground => BackgroundEnabled || HotkeyEnabled;
 
     /// <summary>
     /// Hotkey modifier keys: "Ctrl+Shift", "Ctrl+Alt", etc.

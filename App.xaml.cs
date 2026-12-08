@@ -13,7 +13,8 @@ namespace JumpListLauncher;
 public partial class App : Application
 {
     public static bool IsDarkMode { get; private set; }
-    public static bool HotkeyMode { get; private set; }
+    /// <summary>Resident in the tray (background mode, always on with the hotkey).</summary>
+    public static bool BackgroundMode { get; private set; }
 
     private Mutex? _mutex;
     // Indexed like InstanceSignals.All: [0]=Show, [1]=ClearCache, [2]=Settings, [3]=Preferences
@@ -21,16 +22,19 @@ public partial class App : Application
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private MainWindow? _activePopup;
 
+    /// <summary>The tray icon (background mode only), used as the popup anchor when the exe isn't pinned.</summary>
+    public static System.Windows.Forms.NotifyIcon? TrayIcon => (Current as App)?._trayIcon;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         // Load preferences
         var prefs = PreferencesHelper.Load();
         Strings.SetLanguage(prefs.Language);
         IsDarkMode = PreferencesHelper.ResolveDarkMode(prefs);
-        HotkeyMode = prefs.HotkeyEnabled;
+        BackgroundMode = prefs.RunInBackground;
 
         // Single instance check (only when hotkey mode is on)
-        if (HotkeyMode)
+        if (BackgroundMode)
         {
             bool isNew = false;
             try
@@ -56,6 +60,7 @@ public partial class App : Application
         }
 
         LoadThemeResources();
+        ComboBoxWheel.Register();
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         base.OnStartup(e);
@@ -92,11 +97,12 @@ public partial class App : Application
             RegisterJumpList();
         }));
 
-        if (HotkeyMode)
+        if (BackgroundMode)
         {
             // Setup tray icon and hotkey
             SetupTrayIcon(prefs);
-            SetupHotkey(prefs);
+            if (prefs.HotkeyEnabled)
+                SetupHotkey(prefs);
             StartEventListener();
         }
 
@@ -143,7 +149,7 @@ public partial class App : Application
         _showPending = true;
         try
         {
-            await WindowPositioner.UpdateCursorPositionAsync();
+            await WindowPositioner.UpdateCursorPositionAsync(byClick: trigger != PopupTrigger.Hotkey);
         }
         catch { }
         finally
@@ -188,11 +194,11 @@ public partial class App : Application
 
     private void SchedulePrewarm()
     {
-        if (!HotkeyMode || _prewarmed != null) return;
+        if (!BackgroundMode || _prewarmed != null) return;
 
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, (Action)(() =>
         {
-            if (!HotkeyMode || _prewarmed != null || _activePopup != null) return;
+            if (!BackgroundMode || _prewarmed != null || _activePopup != null) return;
             try
             {
                 // Take the stamp first: if the ctor itself writes a default config, the window is discarded later
@@ -200,6 +206,7 @@ public partial class App : Application
                 var window = new MainWindow(prewarm: true);
                 if (!window.LoadFailed)
                     window.PrepareHandle();
+                TaskbarPin.IsPinned(); // resolve the pins now, while idle (cached until they change)
                 _prewarmedStamp = stamp;
                 _prewarmed = window;
             }
@@ -453,7 +460,7 @@ public partial class App : Application
 
         new ConfigEditorWindow(AppPaths.ConfigPath, groupIndex).ShowDialog();
 
-        if (!HotkeyMode)
+        if (!BackgroundMode)
             Shutdown();
     }
 
@@ -463,7 +470,7 @@ public partial class App : Application
 
         new PreferencesWindow().ShowDialog(); // applies on save via ApplyPreferences
 
-        if (!HotkeyMode)
+        if (!BackgroundMode)
             Shutdown();
     }
 
@@ -489,12 +496,12 @@ public partial class App : Application
     public void ReloadHotkey()
     {
         var prefs = PreferencesHelper.Load();
-        HotkeyMode = prefs.HotkeyEnabled;
+        BackgroundMode = prefs.RunInBackground;
 
         // Unregister existing hotkey
         HotkeyHelper.Unregister();
 
-        if (HotkeyMode)
+        if (BackgroundMode)
         {
             if (_trayIcon == null)
             {
@@ -502,13 +509,11 @@ public partial class App : Application
             }
             else
             {
-                var hotkeyText = HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey);
-                var tip = $"Groupa ({hotkeyText})";
-                if (tip.Length > 63) tip = tip.Substring(0, 63);
-                _trayIcon.Text = tip;
+                _trayIcon.Text = TrayTip(prefs);
             }
 
-            SetupHotkey(prefs);
+            if (prefs.HotkeyEnabled)
+                SetupHotkey(prefs);
 
             // Setup single instance mutex if not exists
             if (_mutex == null)
@@ -561,10 +566,7 @@ public partial class App : Application
             _trayIcon.Icon = SystemIcons.Application;
         }
 
-        var hotkeyText = HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey);
-        var tip = $"Groupa ({hotkeyText})";
-        if (tip.Length > 63) tip = tip.Substring(0, 63);
-        _trayIcon.Text = tip;
+        _trayIcon.Text = TrayTip(prefs);
         _trayIcon.Visible = true;
 
         _trayIcon.MouseClick += (s, e) =>
@@ -574,6 +576,13 @@ public partial class App : Application
         };
 
         _trayIcon.ContextMenuStrip = BuildTrayMenu();
+    }
+
+    private static string TrayTip(Models.Preferences prefs)
+    {
+        if (!prefs.HotkeyEnabled) return "Groupa";
+        var tip = $"Groupa ({HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey)})";
+        return tip.Length > 63 ? tip.Substring(0, 63) : tip;
     }
 
     private System.Windows.Forms.ContextMenuStrip BuildTrayMenu()

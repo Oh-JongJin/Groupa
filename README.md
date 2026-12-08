@@ -142,7 +142,8 @@ cd macos
 | --- | --- | --- |
 | `theme` | `system` / `dark` / `light` | `system` |
 | `language` | `system` / `ko` / `en` | `system` |
-| `hotkey_enabled` | 글로벌 단축키 + 트레이 백그라운드 실행 | `false` |
+| `background_enabled` | 트레이에 상주하는 백그라운드 실행 (팝업이 더 빨리 열림) | `false` |
+| `hotkey_enabled` | 글로벌 단축키 (켜면 백그라운드 실행도 항상 켜짐) | `false` |
 | `hotkey_modifiers`, `hotkey_key` | 단축키 조합 | `Ctrl+Shift` + `G` |
 | `popup_position` | 단축키로 열 때의 팝업 위치: `taskbar`(작업 표시줄 아이콘 위) / `cursor`(마우스 커서 위치) | `taskbar` |
 

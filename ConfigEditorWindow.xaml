@@ -35,8 +35,7 @@
                 <Button x:Name="BtnDeleteGroup" DockPanel.Dock="Right" Style="{StaticResource EditorButton}" Click="DeleteGroup_Click" Margin="8,0,0,0"/>
                 <Button x:Name="BtnAddGroup" DockPanel.Dock="Right" Style="{StaticResource EditorButton}" Click="AddGroup_Click" Margin="8,0,0,0"/>
                 <ComboBox x:Name="CmbGroup" FontSize="13" Height="30" VerticalContentAlignment="Center"
-                          SelectionChanged="CmbGroup_SelectionChanged"
-                          PreviewMouseWheel="CmbGroup_PreviewMouseWheel"/>
+                          SelectionChanged="CmbGroup_SelectionChanged"/>
             </DockPanel>
         </StackPanel>
 
@@ -78,7 +77,9 @@
             </ListBox.ContextMenu>
             <ListBox.ItemTemplate>
                 <DataTemplate>
-                    <Grid ToolTip="{Binding Path}" ToolTipService.InitialShowDelay="600">
+                    <!-- Above the row: the cursor is drawn downward from its tip, so it never covers it -->
+                    <Grid ToolTip="{Binding Path}" ToolTipService.InitialShowDelay="600"
+                          ToolTipService.Placement="Top" ToolTipService.VerticalOffset="-2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
