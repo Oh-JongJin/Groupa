@@ -35,6 +35,8 @@ public partial class PreferencesWindow : Window
         BtnSave.Content = Strings.Get("Save");
         BtnCancel.Content = Strings.Get("Cancel");
         ChkHotkeyEnabled.Content = Strings.Get("HotkeyEnabled");
+        ChkBackground.Content = Strings.Get("BackgroundEnabled");
+        BackgroundLockInfo.ToolTip = Strings.Get("BackgroundLockedHint");
 
         // Theme ComboBox
         var themeItems = new[]
@@ -75,6 +77,7 @@ public partial class PreferencesWindow : Window
         CmbPopupPosition.SelectedIndex = _prefs.PopupPosition == "cursor" ? 1 : 0;
 
         // Hotkey
+        ChkBackground.IsChecked = _prefs.RunInBackground;
         ChkHotkeyEnabled.IsChecked = _prefs.HotkeyEnabled;
         TxtHotkey.Text = HotkeyHelper.FormatHotkey(_hotkeyModifiers, _hotkeyKey);
         UpdateHotkeyPanelVisibility();
@@ -87,8 +90,14 @@ public partial class PreferencesWindow : Window
 
     private void UpdateHotkeyPanelVisibility()
     {
-        HotkeyPanel.Visibility = ChkHotkeyEnabled.IsChecked == true
-            ? Visibility.Visible : Visibility.Collapsed;
+        bool hotkey = ChkHotkeyEnabled.IsChecked == true;
+        HotkeyPanel.Visibility = hotkey ? Visibility.Visible : Visibility.Collapsed;
+
+        // The hotkey needs the resident instance: background mode stays checked and can't be changed.
+        // Turning the hotkey back off unlocks it, still checked.
+        if (hotkey) ChkBackground.IsChecked = true;
+        ChkBackground.IsEnabled = !hotkey;
+        BackgroundLockInfo.Visibility = hotkey ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void TxtHotkey_GotFocus(object sender, RoutedEventArgs e)
@@ -140,7 +149,23 @@ public partial class PreferencesWindow : Window
         if (CmbPopupPosition.SelectedItem is ComboItem pos)
             _prefs.PopupPosition = pos.Value;
 
-        _prefs.HotkeyEnabled = ChkHotkeyEnabled.IsChecked == true;
+        bool hotkeyEnabled = ChkHotkeyEnabled.IsChecked == true;
+        bool background = hotkeyEnabled || ChkBackground.IsChecked == true;
+
+        // Turning background mode off: the resident instance (and its tray icon) exits.
+        // Say so first, and how to open Groupa afterwards; Cancel keeps this window open, nothing saved.
+        if (App.BackgroundMode && !background)
+        {
+            var message = Strings.Get("BackgroundOffNotice");
+            if (!TaskbarPin.IsPinned())
+                message += "\n\n" + Strings.Get("BackgroundOffNotPinned");
+            if (ThemedDialog.Show(message, Strings.Get("Preferences"), MessageBoxButton.OKCancel,
+                    MessageBoxImage.Information, this) != MessageBoxResult.OK)
+                return;
+        }
+
+        _prefs.HotkeyEnabled = hotkeyEnabled;
+        _prefs.BackgroundEnabled = background;
         _prefs.HotkeyModifiers = _hotkeyModifiers;
         _prefs.HotkeyKey = _hotkeyKey;
 

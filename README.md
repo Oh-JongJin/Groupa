@@ -103,6 +103,7 @@ v1.4.0부터 macOS용도 함께 배포합니다. 메뉴 막대 아이콘을 클�
 - 그룹 설정에서 파일을 끌어다 놓아 추가하는 기능은 없습니다 ([추가 ▾] 메뉴 사용)
 - 순서 변경 단축키는 `Option+↑` / `Option+↓`, 실행 취소는 `Cmd+Z`도 가능합니다
 - 설정 파일은 `~/Library/Application Support/Groupa`에 같은 형식으로 저장됩니다
+- 항상 메뉴 막대에 상주하므로 `background_enabled` 설정은 사용하지 않습니다 (글로벌 단축키는 그대로 사용 가능)
 
 **소스에서 빌드** (Xcode 필요)
 ```bash
@@ -142,7 +143,8 @@ cd macos
 | --- | --- | --- |
 | `theme` | `system` / `dark` / `light` | `system` |
 | `language` | `system` / `ko` / `en` | `system` |
-| `hotkey_enabled` | 글로벌 단축키 + 트레이 백그라운드 실행 | `false` |
+| `background_enabled` | 트레이에 상주하는 백그라운드 실행 (팝업이 더 빨리 열림) | `false` |
+| `hotkey_enabled` | 글로벌 단축키 (켜면 백그라운드 실행도 항상 켜짐) | `false` |
 | `hotkey_modifiers`, `hotkey_key` | 단축키 조합 | `Ctrl+Shift` + `G` |
 | `popup_position` | 단축키로 열 때의 팝업 위치: `taskbar`(작업 표시줄 아이콘 위) / `cursor`(마우스 커서 위치) | `taskbar` |
 

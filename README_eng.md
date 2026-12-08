@@ -103,6 +103,7 @@ A macOS build ships alongside Windows from v1.4.0. Click the menu bar icon to ge
 - Group Settings has no drag-in from Finder (use the [Add ▾] menu)
 - Reorder with `Option+↑` / `Option+↓`; `Cmd+Z` also undoes a quick delete
 - Settings files are stored in `~/Library/Application Support/Groupa` in the same format
+- It always stays in the menu bar, so the `background_enabled` setting is not used (the global hotkey still works)
 
 **Build from source** (requires Xcode)
 ```bash
@@ -142,7 +143,8 @@ Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first ru
 | --- | --- | --- |
 | `theme` | `system` / `dark` / `light` | `system` |
 | `language` | `system` / `ko` / `en` | `system` |
-| `hotkey_enabled` | Global hotkey + tray background mode | `false` |
+| `background_enabled` | Stay resident in the tray (popup opens faster) | `false` |
+| `hotkey_enabled` | Global hotkey (always runs in background while on) | `false` |
 | `hotkey_modifiers`, `hotkey_key` | Hotkey combination | `Ctrl+Shift` + `G` |
 | `popup_position` | Where the popup opens from the hotkey: `taskbar` (above the taskbar icon) / `cursor` (at the mouse cursor) | `taskbar` |
 

@@ -315,6 +315,11 @@ public partial class MainWindow : Window
 
     public void ShowPopupWindow()
     {
+        // Only pinned: the button then merges into the pin (running underline, click-to-toggle).
+        // Unpinned, it would be a temporary button that appears and disappears with the popup.
+        // Not in background mode: each click starts a new process and is normally from the pin, and
+        // checking the pins (~80 ms of shortcut resolving) would add to every launch.
+        ShowInTaskbar = !App.BackgroundMode || TaskbarPin.IsPinned();
         PrepareHandle();
         Show();
         Activate();
@@ -372,7 +377,7 @@ public partial class MainWindow : Window
         }
         catch { }
 
-        if (!App.HotkeyMode)
+        if (!App.BackgroundMode)
         {
             if (OwnButtonClickCheck != null && Application.Current is App app)
                 app.ShutdownSwallowingRelaunch(OwnButtonClickCheck);

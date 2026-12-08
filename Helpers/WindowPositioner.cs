@@ -83,12 +83,16 @@ public static class WindowPositioner
     /// Taskbar icons move whenever apps open/close (especially with a centered Windows 11 taskbar),
     /// so a rect cached at process start goes stale in background mode.
     /// </summary>
-    public static async Task UpdateCursorPositionAsync()
+    /// <param name="byClick">
+    /// False for the hotkey: the cursor may rest on the taskbar, but nothing was clicked there, so it
+    /// must not be taken as the anchor.
+    /// </param>
+    public static async Task UpdateCursorPositionAsync(bool byClick = true)
     {
         GetCursorPos(out _startupCursorPos);
         var pt = _startupCursorPos;
 
-        var taskbarHwnd = GetTaskbarUnderPoint(pt);
+        var taskbarHwnd = byClick ? GetTaskbarUnderPoint(pt) : IntPtr.Zero;
         _openedFromTaskbar = taskbarHwnd != IntPtr.Zero;
         if (taskbarHwnd != IntPtr.Zero)
         {
@@ -224,9 +228,12 @@ public static class WindowPositioner
             return CalculateCursorPosition(winWidth, winHeight, dpiX, dpiY);
 
         // Anchor: our taskbar button wherever it is (with several monitors the taskbar may be on another
-        // one than the cursor, e.g. hotkey pressed on a monitor without a taskbar). Without a known
-        // button, use the cursor's monitor if it has a taskbar, else the main taskbar's monitor.
-        var buttonRect = CachedButtonRect;
+        // one than the cursor, e.g. hotkey pressed on a monitor without a taskbar). Not pinned, there is
+        // no button (a cached rect would be stale), so use the tray icon in background mode. Without
+        // either, use the cursor's monitor if it has a taskbar, else the main taskbar's monitor.
+        var buttonRect = _openedFromTaskbar || !App.BackgroundMode || TaskbarPin.IsPinned() ? CachedButtonRect : null;
+        if (!buttonRect.HasValue && !_openedFromTaskbar && App.TrayIcon is { Visible: true } tray)
+            buttonRect = GetTrayAnchorRect(tray);
         POINT anchor = _startupCursorPos;
         bool centerOnWorkArea = false;
         if (buttonRect.HasValue)
@@ -386,6 +393,69 @@ public static class WindowPositioner
         if (!GetMonitorInfo(hMonitor, ref mi)) return true;
         return mi.rcWork.left != mi.rcMonitor.left || mi.rcWork.top != mi.rcMonitor.top ||
                mi.rcWork.right != mi.rcMonitor.right || mi.rcWork.bottom != mi.rcMonitor.bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NOTIFYICONIDENTIFIER
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public Guid guidItem;
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int Shell_NotifyIconGetRect(ref NOTIFYICONIDENTIFIER identifier, out RECT iconLocation);
+
+    /// <summary>
+    /// Rect of our tray icon on the main taskbar. If the icon is in the hidden-icons overflow (or can't be
+    /// located), the right end of the main taskbar, where the notification area is.
+    /// </summary>
+    private static System.Windows.Rect? GetTrayAnchorRect(System.Windows.Forms.NotifyIcon tray)
+    {
+        var tb = GetMainTaskbarRect();
+        if (tb == null) return null;
+        var bar = tb.Value;
+
+        if (GetNotifyIconId(tray) is { } id)
+        {
+            var nid = new NOTIFYICONIDENTIFIER { cbSize = Marshal.SizeOf<NOTIFYICONIDENTIFIER>(), hWnd = id.Hwnd, uID = id.Id };
+            if (Shell_NotifyIconGetRect(ref nid, out var r) == 0 && r.right > r.left && r.bottom > r.top)
+            {
+                int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+                if (cx >= bar.left && cx < bar.right && cy >= bar.top && cy < bar.bottom)
+                    return new System.Windows.Rect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+            }
+        }
+
+        // Overflow / unknown: the notification area end of the taskbar (the popup is clamped to the screen)
+        int h = bar.bottom - bar.top, w = bar.right - bar.left;
+        return w >= h
+            ? new System.Windows.Rect(bar.right - h, bar.top, h, h)   // horizontal taskbar: right end
+            : new System.Windows.Rect(bar.left, bar.bottom - w, w, w); // vertical taskbar: bottom end
+    }
+
+    /// <summary>
+    /// WinForms NotifyIcon doesn't expose the hWnd/uID it registered with Shell_NotifyIcon; read its
+    /// private fields (_window / _id in .NET 8, window / id in older versions).
+    /// </summary>
+    private static (IntPtr Hwnd, uint Id)? GetNotifyIconId(System.Windows.Forms.NotifyIcon tray)
+    {
+        try
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var type = typeof(System.Windows.Forms.NotifyIcon);
+            var idField = type.GetField("_id", flags) ?? type.GetField("id", flags);
+            var windowField = type.GetField("_window", flags) ?? type.GetField("window", flags);
+            uint? id = idField?.GetValue(tray) switch { uint u => u, int i => (uint)i, _ => null };
+            if (id == null) return null;
+            if (windowField?.GetValue(tray) is not System.Windows.Forms.NativeWindow window || window.Handle == IntPtr.Zero) return null;
+            return (window.Handle, id.Value);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>Screen rect of the main taskbar (Shell_TrayWnd), in physical pixels.</summary>
