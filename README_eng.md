@@ -103,6 +103,7 @@ A macOS build ships alongside Windows from v1.4.0. Click the menu bar icon to ge
 - Group Settings has no drag-in from Finder (use the [Add ▾] menu)
 - Reorder with `Option+↑` / `Option+↓`; `Cmd+Z` also undoes a quick delete
 - Settings files are stored in `~/Library/Application Support/Groupa` in the same format
+- It always stays in the menu bar, so the `background_enabled` setting is not used (the global hotkey still works)
 
 **Build from source** (requires Xcode)
 ```bash
