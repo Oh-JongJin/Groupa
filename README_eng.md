@@ -78,6 +78,13 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 3. Move `Groupa.exe` to the taskbar
 4. Click on the taskbar to use
 
+**Uninstalling**
+
+Groupa is a single exe without an installer; these steps remove it completely.
+1. If it is running in the background, exit it (right-click the tray icon → **Close**), and unpin it from the taskbar
+2. Delete `Groupa.exe`
+3. To remove settings and caches as well, delete the `%LOCALAPPDATA%\Groupa` folder
+
 ## Updates
 - Groupa checks GitHub for the latest release about once a day. Turn this off with **Check for updates automatically** in Preferences.
 - When a newer version exists, an **Update to vX.Y.Z** button appears at the bottom of the popup. Nothing is downloaded or installed until you click it.
@@ -166,6 +173,25 @@ Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first ru
 - Shell32 `SHGetFileInfoW` for icon extraction
 - UI Automation API for taskbar detection
 - DWM `DwmSetWindowAttribute` for theme switching
+
+## Code signing policy
+Code signing for the Windows `Groupa.exe` is being applied for at [SignPath Foundation](https://signpath.org). Releases made after approval will be signed; earlier releases are not signed.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+- Release files are built only from the source in this repository by GitHub Actions ([release.yml](.github/workflows/release.yml)). No manually built files are uploaded.
+- Roles
+  - Committers and reviewers: [Oh-JongJin](https://github.com/Oh-JongJin)
+  - Approvers: [Oh-JongJin](https://github.com/Oh-JongJin)
+- Privacy: see [Privacy policy](#privacy-policy) below
+
+## Privacy policy
+Groupa collects no user information and never sends your app list or settings anywhere. It connects to the network by itself in only two cases, both to GitHub.
+
+- **Update check**: about once a day it reads this repository's latest release from `api.github.com`. The request carries only the app name and version (e.g. `Groupa/1.5.0`). Turn off **Check for updates automatically** in Preferences and it no longer connects.
+- **Update download**: only when you click the update button in the popup, the release file is downloaded from `github.com` (on macOS the release page opens in your browser instead).
+
+These connections are subject to the [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) (as with any web request, GitHub can see the IP address it comes from). Settings and the app list are stored only on your computer (`%LOCALAPPDATA%\Groupa`; on macOS `~/Library/Application Support/Groupa`).
 
 ## License
 MIT License

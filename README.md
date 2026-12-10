@@ -78,6 +78,13 @@
 3. `Groupa.exe` 파일을 작업 표시줄로 이동
 4. 작업 표시줄에서 클릭하여 사용
 
+**제거 방법**
+
+Groupa는 설치 프로그램 없이 exe 하나로 동작하므로, 아래 순서로 지우면 흔적이 남지 않습니다.
+1. 백그라운드에서 실행 중이면 트레이 아이콘 우클릭 → **닫기**로 종료하고, 작업 표시줄 고정을 해제
+2. `Groupa.exe` 삭제
+3. 설정과 캐시까지 지우려면 `%LOCALAPPDATA%\Groupa` 폴더 삭제
+
 ## 업데이트
 - Groupa는 하루에 한 번 정도 GitHub의 최신 릴리스를 확인합니다. 환경 설정의 **업데이트 자동 확인**으로 끌 수 있습니다.
 - 새 버전이 있으면 팝업 아래쪽에 **vX.Y.Z 업데이트** 버튼이 나타납니다. 누르기 전에는 아무것도 내려받거나 설치하지 않습니다.
@@ -166,6 +173,25 @@ cd macos
 - Shell32 `SHGetFileInfoW` 아이콘 추출
 - UI Automation API 작업 표시줄 감지
 - DWM `DwmSetWindowAttribute` 테마 전환
+
+## Code signing policy
+Windows용 `Groupa.exe`의 코드 서명을 [SignPath Foundation](https://signpath.org)에 신청하는 중입니다. 승인된 뒤의 릴리스부터 서명되며, 그 전의 릴리스는 서명되어 있지 않습니다.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+- 릴리스 파일은 이 저장소의 소스에서 GitHub Actions([release.yml](.github/workflows/release.yml))로만 빌드합니다. 사람이 따로 빌드한 파일은 올리지 않습니다.
+- 역할
+  - Committers and reviewers: [Oh-JongJin](https://github.com/Oh-JongJin)
+  - Approvers: [Oh-JongJin](https://github.com/Oh-JongJin)
+- 개인정보 처리: 아래 [Privacy policy](#privacy-policy)
+
+## Privacy policy
+Groupa는 사용자 정보를 수집하지 않으며, 등록한 앱 목록이나 설정을 어디에도 보내지 않습니다. Groupa가 스스로 네트워크에 연결하는 경우는 아래 두 가지뿐이고, 둘 다 GitHub로만 연결합니다.
+
+- **업데이트 확인**: 하루에 한 번 정도 `api.github.com`에서 이 저장소의 최신 릴리스 정보를 읽습니다. 요청에는 앱 이름과 버전(예: `Groupa/1.5.0`)만 들어갑니다. 환경 설정의 **업데이트 자동 확인**을 끄면 연결하지 않습니다.
+- **업데이트 내려받기**: 팝업의 업데이트 버튼을 눌렀을 때만 `github.com`에서 릴리스 파일을 내려받습니다 (macOS는 브라우저로 릴리스 페이지를 엽니다).
+
+이 연결에는 [GitHub 개인정보 처리방침](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)이 적용됩니다 (다른 웹 요청과 마찬가지로 GitHub는 접속한 IP 주소를 알 수 있습니다). 설정과 앱 목록은 PC 안(`%LOCALAPPDATA%\Groupa`, macOS는 `~/Library/Application Support/Groupa`)에만 저장됩니다.
 
 ## License
 MIT License
