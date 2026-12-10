@@ -13,7 +13,8 @@
         Topmost="True"
         Title="Groupa"
         MinWidth="280"
-        MaxWidth="340">
+        MaxWidth="340"
+        UseLayoutRounding="True">
 
     <Border x:Name="MainBorder"
             CornerRadius="8"
