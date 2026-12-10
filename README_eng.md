@@ -89,6 +89,7 @@ Groupa is a single exe without an installer; these steps remove it completely.
 
 ## Updates
 - Groupa checks GitHub for the latest release about once a day. Turn this off with **Check for updates automatically** in Preferences.
+- To check right away, click **Check now** in Preferences. If a newer version exists, the button becomes **Update to vX.Y.Z**; click it to update.
 - When a newer version exists, an **Update to vX.Y.Z** button appears at the bottom of the popup. Nothing is downloaded or installed until you click it.
 - Clicking it downloads `Groupa_vX.Y.Z_Windows.zip`, verifies its size and SHA-256, replaces `Groupa.exe` and restarts. The path stays the same, so the taskbar pin and your settings are kept.
 - The previous exe is renamed to `Groupa.old.exe` and deleted automatically on the next start.

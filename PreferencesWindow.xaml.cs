@@ -14,6 +14,9 @@ public partial class PreferencesWindow : Window
     // What the user wants for "Start with Windows"; the checkbox itself is cleared while it is disabled
     private bool _startWithWindows;
     private bool _syncingStartWithWindows;
+    // A newer release is known: the "check now" button is the update button
+    private UpdateInfo? _update;
+    private bool _checkingUpdate;
 
     private record ComboItem(string Display, string Value)
     {
@@ -44,6 +47,7 @@ public partial class PreferencesWindow : Window
         ChkUpdateCheck.Content = Strings.Get("UpdateCheckEnabled");
         ChkUpdateCheck.IsChecked = _prefs.UpdateCheckEnabled;
         TxtVersion.Text = "Groupa v" + UpdateChecker.CurrentVersionText;
+        ShowUpdateButton();
 
         // Theme ComboBox
         var themeItems = new[]
@@ -297,6 +301,65 @@ public partial class PreferencesWindow : Window
 
         DialogResult = true;
         Close();
+    }
+
+    // === Updates: check now / install ===
+
+    /// <summary>"Check now", "Checking…", or, once a newer release is known, "vX.Y.Z update".</summary>
+    private void ShowUpdateButton()
+    {
+        _update = UpdateChecker.Available;
+        BtnCheckUpdate.IsEnabled = !_checkingUpdate;
+        if (_checkingUpdate)
+            BtnCheckUpdate.Content = Strings.Get("UpdateChecking");
+        else if (_update != null)
+            BtnCheckUpdate.Content = string.Format(Strings.Get("UpdateButton"), _update.Version.ToString(3));
+        else
+            BtnCheckUpdate.Content = Strings.Get("UpdateCheckNow");
+
+        // Same accent as the popup's update button
+        if (_update != null && !_checkingUpdate)
+            BtnCheckUpdate.SetResourceReference(ForegroundProperty, "EditorAccent");
+        else
+            BtnCheckUpdate.ClearValue(ForegroundProperty);
+    }
+
+    private void ShowUpdateStatus(string? text)
+    {
+        TxtUpdateStatus.Text = text ?? "";
+        TxtUpdateStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_checkingUpdate) return;
+
+        // A newer release is known: install it. This window stays open behind the progress window; if
+        // the update is cancelled or fails the user is back here with their unsaved changes intact.
+        if (_update != null)
+        {
+            if (Application.Current is App app && !app.StartUpdate(fromDialog: true) && IsLoaded)
+                ShowUpdateButton();
+            return;
+        }
+
+        // Ask GitHub now, whatever the automatic check's schedule (and even if it is turned off)
+        _checkingUpdate = true;
+        ShowUpdateButton();
+        ShowUpdateStatus(null);
+
+        bool ok;
+        try { ok = await UpdateChecker.CheckAsync(); }
+        catch { ok = false; }
+
+        _checkingUpdate = false;
+        if (!IsLoaded) return; // closed while the check was running
+
+        ShowUpdateButton();
+        if (_update != null)
+            ShowUpdateStatus(string.Format(Strings.Get("UpdateFound"), _update.Version.ToString(3)));
+        else
+            ShowUpdateStatus(Strings.Get(ok ? "UpdateUpToDate" : "UpdateCheckFailed"));
     }
 
     private void BtnCancel_Click(object sender, RoutedEventArgs e)

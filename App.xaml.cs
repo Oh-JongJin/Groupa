@@ -170,9 +170,14 @@ public partial class App : Application
     }
 
     /// <summary>Popup "Update" button: download the cached newer release, swap the exe and restart.</summary>
-    public void StartUpdate()
+    /// <param name="fromDialog">
+    /// Started from the preferences window, which is still open: if nothing was installed (cancelled or
+    /// failed) the user goes back to it, so non-background mode must not exit here.
+    /// </param>
+    /// <returns>True if the update was installed; the app is then already shutting down to restart.</returns>
+    public bool StartUpdate(bool fromDialog = false)
     {
-        if (_updating) return; // the progress window is already open (popup reopened by hotkey)
+        if (_updating) return false; // the progress window is already open (popup reopened by hotkey)
 
         bool installed = false;
         var info = UpdateChecker.Available;
@@ -202,8 +207,9 @@ public partial class App : Application
 
         if (installed)
             RestartAfterUpdate();
-        else if (!BackgroundMode)
+        else if (!BackgroundMode && !fromDialog)
             Shutdown();
+        return installed;
     }
 
     private void RestartAfterUpdate()
