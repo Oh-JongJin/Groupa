@@ -33,13 +33,20 @@ public class Preferences
     public bool RunInBackground => BackgroundEnabled || HotkeyEnabled;
 
     /// <summary>
+    /// Start resident (no popup) when the user signs in to Windows. Needs background mode; the Run
+    /// registry entry itself is written when this is changed in the preferences window.
+    /// </summary>
+    [JsonPropertyName("start_with_windows")]
+    public bool StartWithWindows { get; set; } = false;
+
+    /// <summary>
     /// Hotkey modifier keys: "Ctrl+Shift", "Ctrl+Alt", etc.
     /// </summary>
     [JsonPropertyName("hotkey_modifiers")]
     public string HotkeyModifiers { get; set; } = "Ctrl+Shift";
 
     /// <summary>
-    /// Hotkey key: "G", "F1", "Space", etc.
+    /// Hotkey key: "G", "F1", "D1" (the 1 key), "Space", etc.
     /// </summary>
     [JsonPropertyName("hotkey_key")]
     public string HotkeyKey { get; set; } = "G";

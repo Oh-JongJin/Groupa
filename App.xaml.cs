@@ -37,6 +37,16 @@ public partial class App : Application
         IsDarkMode = PreferencesHelper.ResolveDarkMode(prefs);
         BackgroundMode = prefs.RunInBackground;
 
+        // Started by the "Start with Windows" Run entry: go resident without opening the popup
+        bool atLogin = e.Args.Length > 0 && e.Args[0] == Autostart.StartupArg;
+        if (atLogin && !(BackgroundMode && prefs.StartWithWindows))
+        {
+            // Stale entry: the option or background mode was turned off outside the preferences window
+            Autostart.Set(false);
+            Shutdown();
+            return;
+        }
+
         // Single instance check (only when hotkey mode is on)
         if (BackgroundMode)
         {
@@ -54,7 +64,8 @@ public partial class App : Application
             {
                 // Another instance is resident: forward this command line to it (Program.Main normally
                 // already did this; this covers races). Unknown arguments fall back to showing the popup.
-                if (!InstanceSignals.TrySignal(e.Args))
+                // At login there is nothing to forward: Groupa is already resident.
+                if (!atLogin && !InstanceSignals.TrySignal(e.Args))
                     InstanceSignals.TrySignal(Array.Empty<string>());
                 Shutdown();
                 return;
@@ -108,10 +119,15 @@ public partial class App : Application
             if (prefs.HotkeyEnabled)
                 SetupHotkey(prefs);
             StartEventListener();
+            if (prefs.StartWithWindows)
+                Task.Run(Autostart.RepairPath); // the exe may have been moved since the entry was written
         }
 
-        // Show popup on first launch
-        ShowPopup(PopupTrigger.Startup);
+        // Show popup on first launch; at login just get the first popup ready
+        if (atLogin)
+            SchedulePrewarm();
+        else
+            ShowPopup(PopupTrigger.Startup);
 
         StartUpdateChecks();
     }
@@ -469,18 +485,57 @@ public partial class App : Application
         });
     }
 
+    // The hotkey is enabled but could not be registered (taken by another program, or an unknown key name)
+    private bool _hotkeyFailed;
+    private System.Windows.Threading.DispatcherTimer? _hotkeyRetryTimer;
+
     private void SetupHotkey(Models.Preferences prefs)
     {
-        bool ok = HotkeyHelper.Register(prefs.HotkeyModifiers, prefs.HotkeyKey, () => Dispatcher.BeginInvoke(() => ShowPopup(PopupTrigger.Hotkey)));
-        if (!ok && _trayIcon != null)
+        bool ok = RegisterHotkey(prefs);
+        if (_trayIcon == null) return;
+
+        // Three places say so, since a notification is easy to miss (or hidden by Do Not Disturb):
+        // the notification itself (clicking it opens the preferences), the tray icon's tooltip, and
+        // the preferences window, which shows the problem next to the hotkey.
+        if (!ok)
         {
             var hotkeyText = HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey);
-            _trayIcon.ShowBalloonTip(3000, "Groupa",
-                Strings.IsKorean
-                    ? $"단축키({hotkeyText}) 등록에 실패했습니다. 다른 프로그램과 중복될 수 있습니다."
-                    : $"Failed to register hotkey ({hotkeyText}). It may be in conflict with another app.",
+            _trayIcon.ShowBalloonTip(10000, "Groupa",
+                string.Format(Strings.Get("HotkeyFailedNotice"), hotkeyText),
                 System.Windows.Forms.ToolTipIcon.Warning);
         }
+    }
+
+    private bool RegisterHotkey(Models.Preferences prefs)
+    {
+        bool ok = HotkeyHelper.Register(prefs.HotkeyModifiers, prefs.HotkeyKey, () => Dispatcher.BeginInvoke(() => ShowPopup(PopupTrigger.Hotkey)));
+        _hotkeyFailed = !ok;
+        if (_trayIcon != null)
+            _trayIcon.Text = TrayTip(prefs);
+
+        // Whoever holds the combination may let go of it later (that program exits): keep trying
+        // quietly, so the hotkey comes back by itself instead of staying dead until a restart.
+        if (ok)
+        {
+            _hotkeyRetryTimer?.Stop();
+        }
+        else
+        {
+            if (_hotkeyRetryTimer == null)
+            {
+                _hotkeyRetryTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+                _hotkeyRetryTimer.Tick += (_, _) =>
+                {
+                    var current = PreferencesHelper.Load();
+                    if (_hotkeyFailed && BackgroundMode && current.HotkeyEnabled)
+                        RegisterHotkey(current);
+                    else
+                        _hotkeyRetryTimer?.Stop();
+                };
+            }
+            _hotkeyRetryTimer.Start();
+        }
+        return ok;
     }
 
     private const string MutexName = "Groupa_SingleInstance_Mutex";
@@ -603,6 +658,8 @@ public partial class App : Application
 
         // Unregister existing hotkey
         HotkeyHelper.Unregister();
+        _hotkeyFailed = false;
+        _hotkeyRetryTimer?.Stop();
 
         if (BackgroundMode)
         {
@@ -678,13 +735,20 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(() => ShowPopup(PopupTrigger.Tray));
         };
 
+        // The only notification is "hotkey could not be registered": take the user to where it is fixed
+        _trayIcon.BalloonTipClicked += (s, e) =>
+            Dispatcher.BeginInvoke(() => { _activePopup?.SafeClose(); OpenPreferencesDialog(); });
+
         _trayIcon.ContextMenuStrip = BuildTrayMenu();
     }
 
-    private static string TrayTip(Models.Preferences prefs)
+    private string TrayTip(Models.Preferences prefs)
     {
         if (!prefs.HotkeyEnabled) return "Groupa";
-        var tip = $"Groupa ({HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey)})";
+        var hotkeyText = HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey);
+        var tip = _hotkeyFailed
+            ? "Groupa - " + string.Format(Strings.Get("HotkeyFailedTrayTip"), hotkeyText)
+            : $"Groupa ({hotkeyText})";
         return tip.Length > 63 ? tip.Substring(0, 63) : tip;
     }
 

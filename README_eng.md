@@ -32,7 +32,8 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 - Dark/light themes — follows Windows live while running, with high contrast support
 - Auto-detects OS display language (English / 한국어)
 - Theme and language can be set in Preferences and apply as soon as you save
-- Open the popup with a global hotkey (background mode, Beta)
+- Open the popup with a global hotkey (background mode)
+- Start with Windows (in background mode: starts in the tray without opening the popup)
 - When a new version is out, the popup shows an update button — one click downloads it, replaces the exe and restarts (see [Updates](#updates))
 - Single exe, no installation required
 
@@ -81,9 +82,10 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 **Uninstalling**
 
 Groupa is a single exe without an installer; these steps remove it completely.
-1. If it is running in the background, exit it (right-click the tray icon → **Close**), and unpin it from the taskbar
-2. Delete `Groupa.exe`
-3. To remove settings and caches as well, delete the `%LOCALAPPDATA%\Groupa` folder
+1. If `Start with Windows` is on, turn it off in Preferences and save (this removes the startup entry)
+2. If it is running in the background, exit it (right-click the tray icon → **Close**), and unpin it from the taskbar
+3. Delete `Groupa.exe`
+4. To remove settings and caches as well, delete the `%LOCALAPPDATA%\Groupa` folder
 
 ## Updates
 - Groupa checks GitHub for the latest release about once a day. Turn this off with **Check for updates automatically** in Preferences.
@@ -118,7 +120,7 @@ A macOS build ships alongside Windows from v1.4.0. Click the menu bar icon to ge
 - Group Settings has no drag-in from Finder (use the [Add ▾] menu)
 - Reorder with `Option+↑` / `Option+↓`; `Cmd+Z` also undoes a quick delete
 - Settings files are stored in `~/Library/Application Support/Groupa` in the same format
-- It always stays in the menu bar, so the `background_enabled` setting is not used (the global hotkey still works)
+- It always stays in the menu bar, so the `background_enabled` and `start_with_windows` settings are not used (the global hotkey still works)
 - A new version is only announced in the popup; clicking opens the release page (the app is not replaced automatically)
 
 **Build from source** (requires Xcode)
@@ -160,12 +162,17 @@ Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first ru
 | `theme` | `system` / `dark` / `light` | `system` |
 | `language` | `system` / `ko` / `en` | `system` |
 | `background_enabled` | Stay resident in the tray (popup opens faster) | `false` |
+| `start_with_windows` | Start without the popup when you sign in to Windows (background mode only). Change it in the Preferences window: that is what adds or removes the startup entry | `false` |
 | `hotkey_enabled` | Global hotkey (always runs in background while on) | `false` |
-| `hotkey_modifiers`, `hotkey_key` | Hotkey combination | `Ctrl+Shift` + `G` |
+| `hotkey_modifiers`, `hotkey_key` | Hotkey combination. Key names: `G`, `F1`, `D1` (the 1 key), `Space`, … | `Ctrl+Shift` + `G` |
 | `popup_position` | Where the popup opens from the hotkey: `taskbar` (above the taskbar icon) / `cursor` (at the mouse cursor) | `taskbar` |
 | `update_check_enabled` | Check for a new release about once a day and show an update button in the popup | `true` |
 
 > Opening from the taskbar or tray icon always places the popup above the icon, regardless of `popup_position`.
+>
+> A hotkey that another program already uses can't be registered. The Preferences window says so before saving; if it fails while running, a notification and the tray icon's tooltip say so.
+>
+> Before deleting Groupa.exe while `Start with Windows` is on, turn the option off in Preferences first (this removes the startup entry).
 
 ## Tech Stack
 - .NET 8.0 / WPF
