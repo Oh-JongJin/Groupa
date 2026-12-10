@@ -44,7 +44,8 @@
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
             <CheckBox x:Name="ChkBackground"
                       FontSize="13" VerticalContentAlignment="Center"
-                      Foreground="{DynamicResource ItemForeground}"/>
+                      Foreground="{DynamicResource ItemForeground}"
+                      Checked="ChkBackground_Changed" Unchecked="ChkBackground_Changed"/>
             <Border x:Name="BackgroundLockInfo" Width="16" Height="16" CornerRadius="8"
                     Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
                     Background="#F5B800" Cursor="Help"
@@ -55,6 +56,16 @@
                            Margin="0,-1,0,0"/>
             </Border>
         </StackPanel>
+
+        <!-- Start with Windows: belongs to background mode (indented under it). While background mode
+             is off it is disabled and unchecked, and its tooltip (above, clear of the cursor) says why. -->
+        <CheckBox x:Name="ChkStartWithWindows" Margin="24,0,0,10" HorizontalAlignment="Left"
+                  FontSize="13" VerticalContentAlignment="Center"
+                  Foreground="{DynamicResource ItemForeground}"
+                  ToolTipService.ShowOnDisabled="True" ToolTipService.InitialShowDelay="0"
+                  ToolTipService.ShowDuration="20000"
+                  ToolTipService.Placement="Top" ToolTipService.VerticalOffset="-2"
+                  Checked="ChkStartWithWindows_Changed" Unchecked="ChkStartWithWindows_Changed"/>
 
         <!-- Hotkey Enabled -->
         <CheckBox x:Name="ChkHotkeyEnabled" Margin="0,0,0,10"
@@ -69,6 +80,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" x:Name="LblHotkey" Text="Hotkey"
                        VerticalAlignment="Center" FontSize="14"
@@ -78,9 +90,25 @@
                      Background="{DynamicResource EditorInputBg}" Foreground="{DynamicResource ItemForeground}"
                      BorderBrush="{DynamicResource EditorBorderColor}"
                      VerticalContentAlignment="Center" TextAlignment="Center"
-                     Cursor="Hand" PreviewKeyDown="TxtHotkey_PreviewKeyDown"
-                     GotFocus="TxtHotkey_GotFocus" LostFocus="TxtHotkey_LostFocus"/>
+                     Cursor="Hand" InputMethod.IsInputMethodEnabled="False"
+                     PreviewKeyDown="TxtHotkey_PreviewKeyDown"
+                     GotKeyboardFocus="TxtHotkey_GotKeyboardFocus"
+                     LostKeyboardFocus="TxtHotkey_LostKeyboardFocus"/>
+            <!-- Yellow "!": the combination works but is a risky choice (hover says why) -->
+            <Border Grid.Column="3" x:Name="HotkeyRiskInfo" Width="16" Height="16" CornerRadius="8"
+                    Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                    Background="#F5B800" Cursor="Help"
+                    ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="20000"
+                    ToolTipService.Placement="Top" ToolTipService.VerticalOffset="-2">
+                <TextBlock Text="!" FontFamily="Segoe UI" FontSize="12" FontWeight="Bold"
+                           Foreground="#1F1F1F" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Margin="0,-1,0,0"/>
+            </Border>
         </Grid>
+
+        <!-- The combination can't be registered (taken by another program): always visible, not a tooltip -->
+        <TextBlock x:Name="TxtHotkeyError" Margin="0,-6,0,14" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource ItemForeground}" Visibility="Collapsed"/>
 
         <!-- Popup position when opened by the hotkey -->
         <Grid Margin="0,0,0,14">
