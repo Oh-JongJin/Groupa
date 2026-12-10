@@ -95,6 +95,15 @@ public partial class MainWindow : Window
         BtnEmptyAdd.Content = Strings.Get("AddApp");
         BtnUndo.Content = Strings.Get("Undo");
 
+        // Update button: from the cached result of the last check (no network here)
+        if (PreferencesHelper.Load().UpdateCheckEnabled && UpdateChecker.Available is { } update)
+        {
+            TxtUpdate.Text = string.Format(Strings.Get("UpdateButton"), update.Version.ToString(3));
+            BtnUpdate.ToolTip = Strings.Get("UpdateButtonTip");
+            UpdateSeparator.Visibility = Visibility.Visible;
+            BtnUpdate.Visibility = Visibility.Visible;
+        }
+
         Loaded += MainWindow_Loaded;
         Deactivated += MainWindow_Deactivated;
         Closing += (s, e) =>
@@ -381,6 +390,8 @@ public partial class MainWindow : Window
         {
             if (OwnButtonClickCheck != null && Application.Current is App app)
                 app.ShutdownSwallowingRelaunch(OwnButtonClickCheck);
+            else if (Application.Current is App current)
+                current.ShutdownWhenReady();
             else
                 Application.Current.Shutdown();
         }
@@ -436,6 +447,12 @@ public partial class MainWindow : Window
     {
         CloseForDialog();
         (Application.Current as App)?.OpenPreferencesDialog();
+    }
+
+    private void Update_Click(object sender, RoutedEventArgs e)
+    {
+        CloseForDialog();
+        (Application.Current as App)?.StartUpdate();
     }
 
     // === Empty group ===

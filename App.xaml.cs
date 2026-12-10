@@ -27,6 +27,10 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Restarted by an update: the instance that installed it must be gone before the single-instance
+        // check below (its mutex and signal events live until it exits)
+        UpdateInstaller.WaitForPreviousInstance(e.Args);
+
         // Load preferences
         var prefs = PreferencesHelper.Load();
         Strings.SetLanguage(prefs.Language);
@@ -108,6 +112,100 @@ public partial class App : Application
 
         // Show popup on first launch
         ShowPopup(PopupTrigger.Startup);
+
+        StartUpdateChecks();
+    }
+
+    // === Updates ===
+    // A check is started when a popup opens and it is due (about once a day); the result is cached and
+    // the *next* popup shows the update button. Nothing is installed until the user clicks that button.
+
+    private System.Windows.Threading.DispatcherTimer? _updateTimer;
+    private bool _updating;
+    private const string UpdateMutexName = "Groupa_Update_Mutex";
+
+    private void StartUpdateChecks()
+    {
+        // Remove the previous exe after an update (off the UI thread: it may still be exiting)
+        Task.Run(UpdateInstaller.CleanupLeftovers);
+
+        // A pre-warmed popup built before the check finished doesn't have the update button yet
+        UpdateChecker.AvailableChanged += () => Dispatcher.BeginInvoke(() =>
+        {
+            DiscardWindow(_prewarmed);
+            _prewarmed = null;
+            SchedulePrewarm();
+        });
+
+        // Background mode can stay up for weeks without the popup being opened
+        _updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+        _updateTimer.Tick += (_, _) => UpdateChecker.CheckIfDue(TimeSpan.Zero);
+        _updateTimer.Start();
+    }
+
+    /// <summary>
+    /// Non-background mode: exit now that the popup is closed, but let an update check that is in flight
+    /// finish first (at most a few seconds, once a day; the process has no window meanwhile).
+    /// </summary>
+    public async void ShutdownWhenReady()
+    {
+        try { await UpdateChecker.WaitForRunningCheckAsync(TimeSpan.FromSeconds(10)); } catch { }
+        Shutdown();
+    }
+
+    /// <summary>Popup "Update" button: download the cached newer release, swap the exe and restart.</summary>
+    public void StartUpdate()
+    {
+        if (_updating) return; // the progress window is already open (popup reopened by hotkey)
+
+        bool installed = false;
+        var info = UpdateChecker.Available;
+        if (info != null)
+        {
+            _updating = true;
+            Mutex? updateMutex = null;
+            bool owned = false;
+            try
+            {
+                // Non-background mode: another Groupa process may be installing the same update
+                updateMutex = new Mutex(false, UpdateMutexName);
+                try { owned = updateMutex.WaitOne(0); }
+                catch (AbandonedMutexException) { owned = true; }
+
+                if (owned)
+                    installed = UpdateDialog.Run(info);
+            }
+            catch { }
+            finally
+            {
+                if (owned) { try { updateMutex?.ReleaseMutex(); } catch { } }
+                updateMutex?.Dispose();
+                _updating = false;
+            }
+        }
+
+        if (installed)
+            RestartAfterUpdate();
+        else if (!BackgroundMode)
+            Shutdown();
+    }
+
+    private void RestartAfterUpdate()
+    {
+        // Give up everything the new instance needs before starting it
+        HotkeyHelper.Unregister();
+        _trayIcon?.Dispose();
+        _trayIcon = null;
+        DisposeSignalEvents();
+        if (_mutex != null)
+        {
+            try { _mutex.ReleaseMutex(); } catch { }
+            _mutex.Dispose();
+            _mutex = null;
+        }
+
+        try { UpdateInstaller.StartUpdatedInstance(); } catch { }
+        Shutdown();
     }
 
     public enum PopupTrigger { Startup, Hotkey, Signal, Tray }
@@ -172,6 +270,10 @@ public partial class App : Application
             }
         };
         mainWindow.ShowPopupWindow();
+
+        // After the popup is up. Background mode: delayed, so it doesn't compete with icon loading.
+        // Otherwise start right away: the process only lives until the popup closes (ShutdownWhenReady).
+        UpdateChecker.CheckIfDue(BackgroundMode ? TimeSpan.FromSeconds(2) : TimeSpan.FromMilliseconds(300));
     }
 
     // === Pre-warmed popup (background mode only) ===
@@ -332,6 +434,7 @@ public partial class App : Application
 
         ReloadHotkey();
         SchedulePrewarm();
+        UpdateChecker.CheckIfDue(TimeSpan.FromSeconds(1)); // "check for updates" may just have been turned on
     }
 
     /// <summary>
@@ -625,7 +728,7 @@ public partial class App : Application
             catch { }
         }
 
-        Shutdown();
+        ShutdownWhenReady();
     }
 
     private void ExitApp()

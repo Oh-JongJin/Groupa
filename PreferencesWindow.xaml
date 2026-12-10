@@ -97,14 +97,27 @@
         </Grid>
         </StackPanel>
 
-        <!-- Buttons -->
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button x:Name="BtnSave" Content="Save" Width="80" Height="30"
-                    Margin="0,0,8,0" Click="BtnSave_Click" Padding="0"
-                    Style="{StaticResource EditorButton}"/>
-            <Button x:Name="BtnCancel" Content="Cancel" Width="80" Height="30"
-                    Click="BtnCancel_Click" Padding="0"
-                    Style="{StaticResource EditorButton}"/>
-        </StackPanel>
+        <!-- Separator -->
+        <Rectangle Height="1" Fill="{DynamicResource PopupBorder}" Margin="0,2,0,14"/>
+
+        <!-- Updates: check only; installing always needs a click on the popup's update button -->
+        <CheckBox x:Name="ChkUpdateCheck" Margin="0,0,0,10"
+                  FontSize="13" VerticalContentAlignment="Center"
+                  Foreground="{DynamicResource ItemForeground}"/>
+
+        <!-- Installed version (left) and buttons (right) -->
+        <DockPanel Margin="0,10,0,0" LastChildFill="False">
+            <TextBlock x:Name="TxtVersion" DockPanel.Dock="Left" VerticalAlignment="Center"
+                       FontFamily="Segoe UI" FontSize="12"
+                       Foreground="{DynamicResource EditorSecondaryText}"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="BtnSave" Content="Save" Width="80" Height="30"
+                        Margin="0,0,8,0" Click="BtnSave_Click" Padding="0"
+                        Style="{StaticResource EditorButton}"/>
+                <Button x:Name="BtnCancel" Content="Cancel" Width="80" Height="30"
+                        Click="BtnCancel_Click" Padding="0"
+                        Style="{StaticResource EditorButton}"/>
+            </StackPanel>
+        </DockPanel>
     </StackPanel>
 </Window>
