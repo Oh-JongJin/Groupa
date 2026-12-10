@@ -46,7 +46,14 @@ struct PreferencesView: View {
                 }
             }
 
+            Divider()
+
+            Toggle(L("업데이트 자동 확인", "Check for updates automatically"), isOn: $prefs.updateCheckEnabled)
+
             HStack {
+                Text("Groupa v" + UpdateChecker.currentVersion)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button(L("저장", "Save")) { onSave(prefs) }
                     .keyboardShortcut(.defaultAction)

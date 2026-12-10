@@ -17,6 +17,10 @@ struct PopupView: View {
             } else {
                 footer
             }
+            if let update = model.update {
+                Divider()
+                updateRow(update)
+            }
         }
         .frame(width: 280)
     }
@@ -110,6 +114,18 @@ struct PopupView: View {
         }
         .buttonStyle(FooterButtonStyle())
         .padding(5)
+    }
+
+    /// Shown only when a newer release is known. Opens the release page; nothing is installed from here.
+    private func updateRow(_ update: UpdateChecker.Release) -> some View {
+        Button { model.onOpenUpdate(update) } label: {
+            Label(String(format: L("새 버전 v%@ 내려받기", "Download v%@"), update.version),
+                  systemImage: "arrow.down.circle")
+        }
+        .buttonStyle(FooterButtonStyle(prominent: true))
+        .padding(5)
+        .help(L("새 버전이 있습니다. 누르면 릴리스 페이지가 열립니다.",
+                "A new version is available. Click to open the release page."))
     }
 
     private func undoBar(_ undo: PopupModel.PendingUndo) -> some View {
