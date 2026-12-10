@@ -33,6 +33,7 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 - Auto-detects OS display language (English / 한국어)
 - Theme and language can be set in Preferences and apply as soon as you save
 - Open the popup with a global hotkey (background mode, Beta)
+- When a new version is out, the popup shows an update button — one click downloads it, replaces the exe and restarts (see [Updates](#updates))
 - Single exe, no installation required
 
 ### Popup
@@ -77,6 +78,13 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 3. Move `Groupa.exe` to the taskbar
 4. Click on the taskbar to use
 
+## Updates
+- Groupa checks GitHub for the latest release about once a day. Turn this off with **Check for updates automatically** in Preferences.
+- When a newer version exists, an **Update to vX.Y.Z** button appears at the bottom of the popup. Nothing is downloaded or installed until you click it.
+- Clicking it downloads `Groupa_vX.Y.Z_Windows.zip`, verifies its size and SHA-256, replaces `Groupa.exe` and restarts. The path stays the same, so the taskbar pin and your settings are kept.
+- The previous exe is renamed to `Groupa.old.exe` and deleted automatically on the next start.
+- If it fails (offline, folder not writable, …) the current version is left in place and a button opens the release page.
+
 ## Build from Source
 ```bash
 git clone https://github.com/Oh-JongJin/Groupa.git
@@ -104,6 +112,7 @@ A macOS build ships alongside Windows from v1.4.0. Click the menu bar icon to ge
 - Reorder with `Option+↑` / `Option+↓`; `Cmd+Z` also undoes a quick delete
 - Settings files are stored in `~/Library/Application Support/Groupa` in the same format
 - It always stays in the menu bar, so the `background_enabled` setting is not used (the global hotkey still works)
+- A new version is only announced in the popup; clicking opens the release page (the app is not replaced automatically)
 
 **Build from source** (requires Xcode)
 ```bash
@@ -147,6 +156,7 @@ Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first ru
 | `hotkey_enabled` | Global hotkey (always runs in background while on) | `false` |
 | `hotkey_modifiers`, `hotkey_key` | Hotkey combination | `Ctrl+Shift` + `G` |
 | `popup_position` | Where the popup opens from the hotkey: `taskbar` (above the taskbar icon) / `cursor` (at the mouse cursor) | `taskbar` |
+| `update_check_enabled` | Check for a new release about once a day and show an update button in the popup | `true` |
 
 > Opening from the taskbar or tray icon always places the popup above the icon, regardless of `popup_position`.
 
