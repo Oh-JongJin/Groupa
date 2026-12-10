@@ -63,6 +63,20 @@ public static class Strings
         ["EmptyGroup"]     = "이 그룹에 등록된 앱이 없습니다.",
         ["ItemRemoved"]    = "'{0}' 삭제됨",
         ["Undo"]           = "실행 취소",
+        ["UpdateCheckEnabled"] = "업데이트 자동 확인",
+        ["UpdateButton"]   = "v{0} 업데이트",
+        ["UpdateButtonTip"] = "새 버전이 있습니다.\n누르면 내려받아 교체한 뒤 Groupa를 다시 시작합니다.",
+        ["UpdateTitle"]    = "Groupa 업데이트",
+        ["UpdateHeading"]  = "Groupa v{0} 업데이트",
+        ["UpdateDownloading"] = "새 버전을 내려받는 중…",
+        ["UpdateCancelling"] = "취소하는 중…",
+        ["UpdateRestarting"] = "업데이트했습니다. Groupa를 다시 시작합니다…",
+        ["UpdateErrDownload"] = "새 버전을 내려받지 못했습니다. 인터넷 연결을 확인해 주세요.",
+        ["UpdateErrVerify"] = "내려받은 파일이 올바르지 않아 설치하지 않았습니다.",
+        ["UpdateErrWrite"] = "Groupa가 있는 폴더의 파일을 바꿀 수 없습니다.",
+        ["UpdateErrOther"] = "업데이트하지 못했습니다.",
+        ["UpdateManualHint"] = "지금 버전은 그대로 사용할 수 있습니다.",
+        ["UpdateOpenReleasePage"] = "릴리스 페이지 열기",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -123,6 +137,20 @@ public static class Strings
         ["EmptyGroup"]     = "No apps in this group yet.",
         ["ItemRemoved"]    = "Removed '{0}'",
         ["Undo"]           = "Undo",
+        ["UpdateCheckEnabled"] = "Check for updates automatically",
+        ["UpdateButton"]   = "Update to v{0}",
+        ["UpdateButtonTip"] = "A new version is available.\nClick to download it, replace this one and restart Groupa.",
+        ["UpdateTitle"]    = "Groupa Update",
+        ["UpdateHeading"]  = "Updating to Groupa v{0}",
+        ["UpdateDownloading"] = "Downloading the new version…",
+        ["UpdateCancelling"] = "Cancelling…",
+        ["UpdateRestarting"] = "Updated. Restarting Groupa…",
+        ["UpdateErrDownload"] = "The new version could not be downloaded. Check your internet connection.",
+        ["UpdateErrVerify"] = "The downloaded file is not valid, so it was not installed.",
+        ["UpdateErrWrite"] = "The files in Groupa's folder cannot be replaced.",
+        ["UpdateErrOther"] = "The update could not be installed.",
+        ["UpdateManualHint"] = "You can keep using the current version.",
+        ["UpdateOpenReleasePage"] = "Open release page",
     };
 
     private static Dictionary<string, string>? _current;

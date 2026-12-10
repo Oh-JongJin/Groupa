@@ -50,4 +50,11 @@ public class Preferences
     /// </summary>
     [JsonPropertyName("popup_position")]
     public string PopupPosition { get; set; } = "taskbar";
+
+    /// <summary>
+    /// Look for a newer release on GitHub (about once a day) and offer it in the popup.
+    /// Nothing is downloaded or installed until the user clicks the update button.
+    /// </summary>
+    [JsonPropertyName("update_check_enabled")]
+    public bool UpdateCheckEnabled { get; set; } = true;
 }

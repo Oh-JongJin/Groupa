@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var editorWindow: NSWindow?
     private var editorModel: EditorModel?
     private var preferencesWindow: NSWindow?
+    private var updateTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
@@ -37,6 +38,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         model.onOpenEditor = { [weak self] index in self?.openEditor(groupIndex: index) }
         model.onOpenPreferences = { [weak self] in self?.openPreferences() }
         HotkeyManager.shared.onPressed = { [weak self] in self?.hotkeyPressed() }
+
+        // Updates: only announced here; the row in the popup opens the release page.
+        model.onOpenUpdate = { [weak self] release in
+            self?.popover.performClose(nil)
+            NSWorkspace.shared.open(release.url)
+        }
+        UpdateChecker.shared.onChange = { [weak self] in self?.refreshUpdate() }
+        // The app stays in the menu bar for days, so don't rely on the popup being opened.
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 60 * 60, repeats: true) { [weak self] _ in
+            self?.checkForUpdate()
+        }
 
         applyPreferences()
         handleDebugArguments()
@@ -77,6 +89,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         } else {
             HotkeyManager.shared.unregister()
         }
+
+        refreshUpdate()
+        checkForUpdate()
+    }
+
+    // MARK: - Updates
+
+    /// Shows or hides the update row from the cached result of the last check.
+    private func refreshUpdate() {
+        model.update = prefs.updateCheckEnabled ? UpdateChecker.shared.available : nil
+    }
+
+    private func checkForUpdate() {
+        if prefs.updateCheckEnabled {
+            UpdateChecker.shared.checkIfDue()
+        }
     }
 
     // MARK: - Status item
@@ -115,6 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private func showPopover(atCursor: Bool) {
         guard !popover.isShown else { return }
         model.reload() // pick up edits made to config.json
+        refreshUpdate()
+        checkForUpdate()
         // The menu bar can have a different appearance from the app; follow the app's theme.
         popover.appearance = NSApp.effectiveAppearance
         NSApp.activate(ignoringOtherApps: true)

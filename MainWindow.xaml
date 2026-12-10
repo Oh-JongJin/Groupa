@@ -15,11 +15,11 @@
         MinWidth="280"
         MaxWidth="340">
 
-    <Border x:Name="MainBorder" 
-            CornerRadius="8" 
-            Background="{DynamicResource PopupBackground}" 
-            BorderBrush="{DynamicResource PopupBorder}" 
-            BorderThickness="1" 
+    <Border x:Name="MainBorder"
+            CornerRadius="8"
+            Background="{DynamicResource PopupBackground}"
+            BorderBrush="{DynamicResource PopupBorder}"
+            BorderThickness="1"
             Padding="4,4,4,8">
         <Grid>
             <Grid.RowDefinitions>
@@ -29,6 +29,8 @@
                 <RowDefinition Height="*"/>     <!-- Row 3: App list (fills remaining) -->
                 <RowDefinition Height="Auto"/>  <!-- Row 4: Separator -->
                 <RowDefinition Height="Auto"/>  <!-- Row 5: Footer buttons -->
+                <RowDefinition Height="Auto"/>  <!-- Row 6: Separator (update available) -->
+                <RowDefinition Height="Auto"/>  <!-- Row 7: Update button (update available) -->
             </Grid.RowDefinitions>
 
             <!-- Group Tab Bar (hidden when only 1 group) -->
@@ -41,7 +43,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border x:Name="TabBorder" CornerRadius="4" Padding="10,4" Margin="2,0"
-                                Cursor="Hand" 
+                                Cursor="Hand"
                                 Background="Transparent"
                                 MouseLeftButtonDown="GroupTab_Click">
                             <TextBlock x:Name="TabText" Text="{Binding GroupName}" FontSize="12" FontFamily="Segoe UI"
@@ -62,7 +64,7 @@
 
             <TextBlock x:Name="HeaderText" Grid.Row="1" Style="{DynamicResource HeaderText}" />
             <Rectangle Grid.Row="2" Style="{DynamicResource MenuSeparator}" />
-            
+
             <Grid Grid.Row="3">
                 <ListBox x:Name="AppList"
                          Background="Transparent" BorderThickness="0"
@@ -96,14 +98,14 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid>
-                                <Button Style="{DynamicResource MenuItemButton}" 
-                                        Content="{Binding Name}" 
-                                        Tag="{Binding Icon}" 
+                                <Button Style="{DynamicResource MenuItemButton}"
+                                        Content="{Binding Name}"
+                                        Tag="{Binding Icon}"
                                         Click="AppItem_Click"
                                         HorizontalContentAlignment="Left"/>
                                 <Button x:Name="DeleteBtn"
-                                        Content="✕" 
-                                        HorizontalAlignment="Right" 
+                                        Content="✕"
+                                        HorizontalAlignment="Right"
                                         VerticalAlignment="Center"
                                         Margin="0,0,8,0"
                                         FontSize="12"
@@ -119,7 +121,7 @@
                                     <EventTrigger RoutedEvent="Mouse.MouseEnter">
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="DeleteBtn" 
+                                                <DoubleAnimation Storyboard.TargetName="DeleteBtn"
                                                                  Storyboard.TargetProperty="Opacity"
                                                                  To="1" Duration="0:0:0.15"/>
                                             </Storyboard>
@@ -128,7 +130,7 @@
                                     <EventTrigger RoutedEvent="Mouse.MouseLeave">
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="DeleteBtn" 
+                                                <DoubleAnimation Storyboard.TargetName="DeleteBtn"
                                                                  Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.15"/>
                                             </Storyboard>
@@ -184,6 +186,22 @@
                     </StackPanel>
                 </Button>
             </UniformGrid>
+
+            <!-- Shown only when a newer release is known (UpdateChecker). One click downloads it, swaps the
+                 exe and restarts; the tooltip says so, and opens above the button, clear of the cursor. -->
+            <Rectangle x:Name="UpdateSeparator" Grid.Row="6" Style="{DynamicResource MenuSeparator}"
+                       Visibility="Collapsed"/>
+            <Button x:Name="BtnUpdate" Grid.Row="7" Style="{DynamicResource FooterButton}" Click="Update_Click"
+                    HorizontalContentAlignment="Center" Visibility="Collapsed"
+                    Foreground="{DynamicResource EditorAccent}"
+                    ToolTipService.Placement="Top" ToolTipService.VerticalOffset="-2"
+                    ToolTipService.InitialShowDelay="400">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                               VerticalAlignment="Center" Margin="0,1,8,0"/>
+                    <TextBlock x:Name="TxtUpdate" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
 
             <!-- Undo bar after quick-delete (✕). Overlays the footer so the app list layout never shifts. -->
             <Border x:Name="UndoBar" Grid.Row="4" Grid.RowSpan="2"

@@ -15,6 +15,8 @@ final class PopupModel: ObservableObject {
     @Published var selection: Int?
     @Published private(set) var loadError: String?
     @Published private(set) var pendingUndo: PendingUndo?
+    /// A newer release to offer at the bottom of the popup (set by the app delegate).
+    @Published var update: UpdateChecker.Release?
 
     /// Item being dragged to reorder.
     var draggingID: UUID?
@@ -23,6 +25,7 @@ final class PopupModel: ObservableObject {
     var onClose: () -> Void = {}
     var onOpenEditor: (Int) -> Void = { _ in }
     var onOpenPreferences: () -> Void = {}
+    var onOpenUpdate: (UpdateChecker.Release) -> Void = { _ in }
 
     var items: [LaunchItem] {
         groups.indices.contains(groupIndex) ? groups[groupIndex].items : []

@@ -89,6 +89,7 @@ struct Preferences: Codable, Equatable {
     var hotkeyModifiers = "Ctrl+Shift"
     var hotkeyKey = "G"
     var popupPosition = "taskbar"   // taskbar (menu bar icon) | cursor
+    var updateCheckEnabled = true   // look for a newer release about once a day
 
     enum CodingKeys: String, CodingKey {
         case theme, language
@@ -96,6 +97,7 @@ struct Preferences: Codable, Equatable {
         case hotkeyModifiers = "hotkey_modifiers"
         case hotkeyKey = "hotkey_key"
         case popupPosition = "popup_position"
+        case updateCheckEnabled = "update_check_enabled"
     }
 
     init() {}
@@ -109,6 +111,7 @@ struct Preferences: Codable, Equatable {
         hotkeyModifiers = try c.decodeIfPresent(String.self, forKey: .hotkeyModifiers) ?? d.hotkeyModifiers
         hotkeyKey = try c.decodeIfPresent(String.self, forKey: .hotkeyKey) ?? d.hotkeyKey
         popupPosition = try c.decodeIfPresent(String.self, forKey: .popupPosition) ?? d.popupPosition
+        updateCheckEnabled = try c.decodeIfPresent(Bool.self, forKey: .updateCheckEnabled) ?? d.updateCheckEnabled
     }
 }
 

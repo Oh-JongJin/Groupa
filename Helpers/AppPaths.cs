@@ -23,6 +23,10 @@ public static class AppPaths
 
     public static string ConfigPath => Path.Combine(_dataDir, "config.json");
     public static string PreferencesPath => Path.Combine(_dataDir, "preferences.json");
+    /// <summary>Result of the last update check (latest release, when to check next).</summary>
+    public static string UpdateStatePath => Path.Combine(_dataDir, "update.json");
+    /// <summary>Scratch folder for a downloaded update; removed again afterwards.</summary>
+    public static string UpdateDownloadDir => Path.Combine(_dataDir, "update");
 
     private static void MigrateIfNeeded(string fileName)
     {

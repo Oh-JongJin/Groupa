@@ -37,6 +37,9 @@ public partial class PreferencesWindow : Window
         ChkHotkeyEnabled.Content = Strings.Get("HotkeyEnabled");
         ChkBackground.Content = Strings.Get("BackgroundEnabled");
         BackgroundLockInfo.ToolTip = Strings.Get("BackgroundLockedHint");
+        ChkUpdateCheck.Content = Strings.Get("UpdateCheckEnabled");
+        ChkUpdateCheck.IsChecked = _prefs.UpdateCheckEnabled;
+        TxtVersion.Text = "Groupa v" + UpdateChecker.CurrentVersionText;
 
         // Theme ComboBox
         var themeItems = new[]
@@ -168,6 +171,7 @@ public partial class PreferencesWindow : Window
         _prefs.BackgroundEnabled = background;
         _prefs.HotkeyModifiers = _hotkeyModifiers;
         _prefs.HotkeyKey = _hotkeyKey;
+        _prefs.UpdateCheckEnabled = ChkUpdateCheck.IsChecked == true;
 
         PreferencesHelper.Save(_prefs);
 
