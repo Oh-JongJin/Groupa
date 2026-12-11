@@ -222,12 +222,14 @@ public static class UpdateInstaller
     }
 
     /// <summary>
-    /// First thing in the restarted exe: wait for the instance that installed the update to be gone. Its
-    /// single-instance mutex and signal events live until it exits, and so does its lock on the old exe.
+    /// First thing in the restarted exe: wait for the instance that installed the update (or crashed, see
+    /// <see cref="CrashHandler"/>) to be gone. Its single-instance mutex and signal events live until it
+    /// exits, and so does its lock on the old exe.
     /// </summary>
     public static void WaitForPreviousInstance(string[] args)
     {
-        if (args.Length < 2 || args[0] != UpdatedArg || !int.TryParse(args[1], out var pid)) return;
+        if (args.Length < 2 || (args[0] != UpdatedArg && args[0] != CrashHandler.RecoveredArg)
+            || !int.TryParse(args[1], out var pid)) return;
         try
         {
             using var previous = Process.GetProcessById(pid);

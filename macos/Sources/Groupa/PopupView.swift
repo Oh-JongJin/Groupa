@@ -17,6 +17,10 @@ struct PopupView: View {
             } else {
                 footer
             }
+            if let problem = model.hotkeyProblem {
+                Divider()
+                hotkeyRow(problem)
+            }
             if let update = model.update {
                 Divider()
                 updateRow(update)
@@ -126,6 +130,18 @@ struct PopupView: View {
         .padding(5)
         .help(L("새 버전이 있습니다. 누르면 릴리스 페이지가 열립니다.",
                 "A new version is available. Click to open the release page."))
+    }
+
+    /// Shown while the hotkey could not be registered: the popup is where a dead hotkey gets noticed.
+    private func hotkeyRow(_ text: String) -> some View {
+        Button { model.onOpenPreferences() } label: {
+            Label(text, systemImage: "exclamationmark.triangle")
+                .lineLimit(1)
+        }
+        .buttonStyle(FooterButtonStyle(prominent: true))
+        .padding(5)
+        .help(L("이 조합은 단축키로 쓸 수 없습니다. 누르면 환경 설정이 열립니다.",
+                "This combination can't be used as a hotkey. Click to open the preferences."))
     }
 
     private func undoBar(_ undo: PopupModel.PendingUndo) -> some View {

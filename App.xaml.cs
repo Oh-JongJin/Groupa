@@ -20,6 +20,8 @@ public partial class App : Application
     // Indexed like InstanceSignals.All: [0]=Show, [1]=ClearCache, [2]=Settings, [3]=Preferences
     private EventWaitHandle[]? _signalEvents;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
+    // What clicking the tray notification that was shown last does
+    private Action? _balloonClick;
     private MainWindow? _activePopup;
 
     /// <summary>The tray icon (background mode only), used as the popup anchor when the exe isn't pinned.</summary>
@@ -37,6 +39,15 @@ public partial class App : Application
         IsDarkMode = PreferencesHelper.ResolveDarkMode(prefs);
         BackgroundMode = prefs.RunInBackground;
 
+        // A fatal error restarts the resident instance instead of leaving it gone (see CrashHandler)
+        // (_signalEvents exist only in the resident instance, the one that won the single-instance mutex)
+        CrashHandler.ShouldRestart = () => BackgroundMode && _signalEvents != null;
+        CrashHandler.BeforeExit = () =>
+        {
+            _trayIcon?.Dispose(); // otherwise a dead icon stays in the tray until hovered
+            _trayIcon = null;
+        };
+
         // Started by the "Start with Windows" Run entry: go resident without opening the popup
         bool atLogin = e.Args.Length > 0 && e.Args[0] == Autostart.StartupArg;
         if (atLogin && !(BackgroundMode && prefs.StartWithWindows))
@@ -47,25 +58,39 @@ public partial class App : Application
             return;
         }
 
+        // Started by CrashHandler after the resident instance failed: come back the same quiet way
+        bool recovered = e.Args.Length > 0 && e.Args[0] == CrashHandler.RecoveredArg;
+        CrashHandler.Recovered = recovered;
+        if (recovered && !BackgroundMode)
+        {
+            Shutdown(); // background mode was turned off in the meantime: nothing to bring back
+            return;
+        }
+        bool quietStart = atLogin || recovered;
+
         // Single instance check (only when hotkey mode is on)
         if (BackgroundMode)
         {
-            bool isNew = false;
-            try
+            bool isNew = TryCreateMutex();
+
+            // After a restart the crashed instance may still be exiting (WaitForPreviousInstance gave it 5 s).
+            // Giving up here would leave no Groupa at all, the very thing the restart is for: wait some more.
+            for (int i = 0; recovered && !isNew && i < 20; i++)
             {
-                _mutex = new Mutex(true, MutexName, out isNew);
+                _mutex?.Dispose();
+                _mutex = null;
+                Thread.Sleep(500);
+                isNew = TryCreateMutex();
             }
-            catch (AbandonedMutexException)
-            {
-                isNew = true;
-            }
+            if (recovered && !isNew)
+                CrashHandler.Log("Restart gave up: the previous Groupa is still running", null);
 
             if (!isNew)
             {
                 // Another instance is resident: forward this command line to it (Program.Main normally
                 // already did this; this covers races). Unknown arguments fall back to showing the popup.
-                // At login there is nothing to forward: Groupa is already resident.
-                if (!atLogin && !InstanceSignals.TrySignal(e.Args))
+                // At login (or after a restart) there is nothing to forward: Groupa is already resident.
+                if (!quietStart && !InstanceSignals.TrySignal(e.Args))
                     InstanceSignals.TrySignal(Array.Empty<string>());
                 Shutdown();
                 return;
@@ -83,6 +108,9 @@ public partial class App : Application
         // Handle --settings / --preferences / --clear-cache arguments (no resident instance)
         if (e.Args.Length > 0)
         {
+            if (e.Args[0] is "--settings" or "--preferences")
+                CrashHandler.StartupCompleted = true; // the dialog is the app from here on
+
             if (e.Args[0] == "--settings")
             {
                 new ConfigEditorWindow(AppPaths.ConfigPath).ShowDialog();
@@ -121,15 +149,44 @@ public partial class App : Application
             StartEventListener();
             if (prefs.StartWithWindows)
                 Task.Run(Autostart.RepairPath); // the exe may have been moved since the entry was written
+            if (recovered && !_hotkeyFailed) // a hotkey failure notice is the more useful one to keep
+                ShowRecoveredNotice();
         }
 
-        // Show popup on first launch; at login just get the first popup ready
-        if (atLogin)
+        // Show popup on first launch; at login or after a restart just get the first popup ready
+        if (quietStart)
             SchedulePrewarm();
         else
             ShowPopup(PopupTrigger.Startup);
 
         StartUpdateChecks();
+        CrashHandler.StartupCompleted = true;
+    }
+
+    private bool TryCreateMutex()
+    {
+        try
+        {
+            _mutex = new Mutex(true, MutexName, out bool isNew);
+            return isNew;
+        }
+        catch (AbandonedMutexException)
+        {
+            return true;
+        }
+    }
+
+    private void ShowRecoveredNotice()
+    {
+        if (_trayIcon == null) return;
+        _balloonClick = () =>
+        {
+            // Select error.log in its folder; just open the folder if the log could not be written
+            var log = AppPaths.ErrorLogPath;
+            var args = File.Exists(log) ? $"/select,\"{log}\"" : $"\"{Path.GetDirectoryName(log)}\"";
+            try { Process.Start("explorer.exe", args)?.Dispose(); } catch { }
+        };
+        _trayIcon.ShowBalloonTip(10000, "Groupa", Strings.Get("RecoveredNotice"), System.Windows.Forms.ToolTipIcon.Warning);
     }
 
     // === Updates ===
@@ -506,6 +563,7 @@ public partial class App : Application
         if (!ok)
         {
             var hotkeyText = HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey);
+            _balloonClick = () => { _activePopup?.SafeClose(); OpenPreferencesDialog(); };
             _trayIcon.ShowBalloonTip(10000, "Groupa",
                 string.Format(Strings.Get("HotkeyFailedNotice"), hotkeyText),
                 System.Windows.Forms.ToolTipIcon.Warning);
@@ -741,9 +799,13 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(() => ShowPopup(PopupTrigger.Tray));
         };
 
-        // The only notification is "hotkey could not be registered": take the user to where it is fixed
+        // Notifications: "hotkey could not be registered" (opens the preferences, where it is fixed) and
+        // "restarted after an error" (opens the folder with error.log)
         _trayIcon.BalloonTipClicked += (s, e) =>
-            Dispatcher.BeginInvoke(() => { _activePopup?.SafeClose(); OpenPreferencesDialog(); });
+        {
+            if (_balloonClick is { } action)
+                Dispatcher.BeginInvoke(action);
+        };
 
         _trayIcon.ContextMenuStrip = BuildTrayMenu();
     }

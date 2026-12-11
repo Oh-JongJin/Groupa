@@ -17,6 +17,8 @@ final class PopupModel: ObservableObject {
     @Published private(set) var pendingUndo: PendingUndo?
     /// A newer release to offer at the bottom of the popup (set by the app delegate).
     @Published var update: UpdateChecker.Release?
+    /// Set while the global hotkey is enabled but could not be registered (set by the app delegate).
+    @Published var hotkeyProblem: String?
 
     /// Item being dragged to reorder.
     var draggingID: UUID?

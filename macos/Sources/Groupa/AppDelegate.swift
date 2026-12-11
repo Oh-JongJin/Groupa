@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var editorModel: EditorModel?
     private var preferencesWindow: NSWindow?
     private var updateTimer: Timer?
+    /// The hotkey is enabled but could not be registered.
+    private var hotkeyFailed = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
@@ -82,16 +84,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
         Lang.forced = prefs.language == "system" ? nil : prefs.language
 
-        if prefs.hotkeyEnabled {
-            if !HotkeyManager.shared.register(modifiers: prefs.hotkeyModifiers, key: prefs.hotkeyKey) {
-                NSLog("Groupa: could not register hotkey %@+%@", prefs.hotkeyModifiers, prefs.hotkeyKey)
-            }
-        } else {
-            HotkeyManager.shared.unregister()
-        }
+        registerHotkey()
 
         refreshUpdate()
         checkForUpdate()
+    }
+
+    // MARK: - Hotkey
+
+    /// Unlike Windows, macOS does not refuse a combination another app has registered too (tested: the
+    /// later registration gets the key). Registering fails for a combination that can't be a hotkey here:
+    /// no modifier, or a key name from preferences.json this app doesn't know (e.g. "Tab" set on Windows).
+    /// That doesn't fix itself, so there is no retry; the popup row and the tooltip say so instead.
+    private func registerHotkey() {
+        if prefs.hotkeyEnabled {
+            hotkeyFailed = !HotkeyManager.shared.register(modifiers: prefs.hotkeyModifiers, key: prefs.hotkeyKey)
+            if hotkeyFailed {
+                NSLog("Groupa: could not register hotkey %@+%@", prefs.hotkeyModifiers, prefs.hotkeyKey)
+            }
+        } else {
+            hotkeyFailed = false
+            HotkeyManager.shared.unregister()
+        }
+        refreshHotkeyStatus()
+    }
+
+    /// The popup row and the menu bar icon's tooltip say when the hotkey is not working.
+    private func refreshHotkeyStatus() {
+        let text = Hotkey.format(modifiers: prefs.hotkeyModifiers, key: prefs.hotkeyKey)
+        if prefs.hotkeyEnabled && hotkeyFailed {
+            let problem = String(format: L("단축키 %@ 등록 실패", "Hotkey %@ not registered"), text)
+            model.hotkeyProblem = problem
+            statusItem.button?.toolTip = "Groupa - " + problem
+        } else {
+            model.hotkeyProblem = nil
+            statusItem.button?.toolTip = prefs.hotkeyEnabled ? "Groupa (\(text))" : "Groupa"
+        }
     }
 
     // MARK: - Updates
@@ -275,9 +303,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             return
         }
 
+        let openAtLogin = LoginItem.isEnabled || LoginItem.needsApproval
+        let before = prefs
         let view = PreferencesView(
             prefs: prefs,
-            onSave: { [weak self] newPrefs in
+            openAtLogin: openAtLogin,
+            failedHotkey: prefs.hotkeyEnabled && hotkeyFailed ? prefs.hotkeyModifiers + "+" + prefs.hotkeyKey : nil,
+            onSave: { [weak self] newPrefs, newOpenAtLogin in
                 guard let self else { return }
                 do {
                     try ConfigStore.save(newPrefs)
@@ -285,9 +317,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 } catch {
                     Dialogs.error(error.localizedDescription)
                 }
-                self.preferencesWindow?.close()
+                self.preferencesWindow?.close() // applies the preferences (windowWillClose)
+
+                if newOpenAtLogin != openAtLogin {
+                    self.applyOpenAtLogin(newOpenAtLogin)
+                }
+                // Only when this save set the hotkey: an old failure is already shown in the popup and
+                // the tooltip, and repeating it on every save (say, of the theme) would just nag.
+                let hotkeyChanged = newPrefs.hotkeyEnabled != before.hotkeyEnabled
+                    || newPrefs.hotkeyModifiers != before.hotkeyModifiers
+                    || newPrefs.hotkeyKey != before.hotkeyKey
+                if hotkeyChanged && self.prefs.hotkeyEnabled && self.hotkeyFailed {
+                    let text = Hotkey.format(modifiers: self.prefs.hotkeyModifiers, key: self.prefs.hotkeyKey)
+                    Dialogs.warning(
+                        String(format: L("%@ 단축키를 등록하지 못했습니다.", "The hotkey %@ could not be registered."), text),
+                        L("이 조합은 단축키로 쓸 수 없습니다. 환경 설정에서 다른 조합을 선택하세요.",
+                          "This combination can't be used as a hotkey. Choose another one in the preferences."))
+                }
             },
-            onCancel: { [weak self] in self?.preferencesWindow?.close() })
+            onCancel: { [weak self] in self?.preferencesWindow?.close() },
+            onOpenUpdate: { release in NSWorkspace.shared.open(release.url) })
 
         let host = NSHostingController(rootView: view)
         host.sizingOptions = .preferredContentSize
@@ -300,6 +349,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
         preferencesWindow = window
         present(window)
+    }
+
+    private func applyOpenAtLogin(_ enabled: Bool) {
+        do {
+            try LoginItem.set(enabled)
+        } catch {
+            Dialogs.error(L("로그인 시 열기를 설정하지 못했습니다.", "Could not change Open at Login.")
+                          + "\n" + error.localizedDescription)
+            return
+        }
+        if enabled && LoginItem.needsApproval {
+            let alert = NSAlert()
+            alert.messageText = L("로그인 항목에서 Groupa를 허용해 주세요.", "Allow Groupa in Login Items.")
+            alert.informativeText = L("시스템 설정 > 일반 > 로그인 항목에서 Groupa를 켜야 로그인할 때 열립니다.",
+                                      "Turn Groupa on in System Settings > General > Login Items so it opens at login.")
+            alert.addButton(withTitle: L("시스템 설정 열기", "Open System Settings"))
+            alert.addButton(withTitle: L("닫기", "Close"))
+            if alert.runModal() == .alertFirstButtonReturn {
+                LoginItem.openSystemSettings()
+            }
+        }
     }
 
     private func present(_ window: NSWindow) {
