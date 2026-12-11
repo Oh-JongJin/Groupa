@@ -55,7 +55,7 @@ Release files are built only by GitHub Actions ([release.yml](.github/workflows/
 
 | Key | Action |
 | --- | --- |
-| `1` – `9` | Launch the app at that position |
+| `1` – `9` | Launch the 1st–9th app (the number on the right of the popup) |
 | `↑` `↓` / `Enter` | Move / launch |
 | `←` `→` | Switch group |
 | `Ctrl+Z` | Bring back the item you just removed |
