@@ -79,6 +79,8 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 3. Move `Groupa.exe` to the taskbar
 4. Click on the taskbar to use
 
+> `Groupa.exe` is not code-signed, so the first launch may show a **Windows protected your PC** window. Click **More info → Run anyway** to start it; it will not appear again. See [Code signing](#code-signing) below.
+
 **Uninstalling**
 
 Groupa is a single exe without an installer; these steps remove it completely.
@@ -182,15 +184,11 @@ Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first ru
 - UI Automation API for taskbar detection
 - DWM `DwmSetWindowAttribute` for theme switching
 
-## Code signing policy
-Code signing for the Windows `Groupa.exe` is being applied for at [SignPath Foundation](https://signpath.org). Releases made after approval will be signed; earlier releases are not signed.
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+## Code signing
+Neither the Windows `Groupa.exe` nor the macOS `Groupa.app` is code-signed, so the first launch may show a SmartScreen warning on Windows or an "unidentified developer" warning on macOS.
 
 - Release files are built only from the source in this repository by GitHub Actions ([release.yml](.github/workflows/release.yml)). No manually built files are uploaded.
-- Roles
-  - Committers and reviewers: [Oh-JongJin](https://github.com/Oh-JongJin)
-  - Approvers: [Oh-JongJin](https://github.com/Oh-JongJin)
+- If you prefer to verify it yourself, you can build it from source as described in [Build from Source](#build-from-source).
 - Privacy: see [Privacy policy](#privacy-policy) below
 
 ## Privacy policy

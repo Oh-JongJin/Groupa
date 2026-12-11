@@ -79,6 +79,8 @@
 3. `Groupa.exe` 파일을 작업 표시줄로 이동
 4. 작업 표시줄에서 클릭하여 사용
 
+> `Groupa.exe`는 코드 서명이 되어 있지 않아, 처음 실행할 때 **Windows의 PC 보호** 창이 뜰 수 있습니다. **추가 정보 → 실행**을 누르면 실행되고, 다음부터는 뜨지 않습니다. 자세한 내용은 아래 [코드 서명](#코드-서명)을 참고하세요.
+
 **제거 방법**
 
 Groupa는 설치 프로그램 없이 exe 하나로 동작하므로, 아래 순서로 지우면 흔적이 남지 않습니다.
@@ -182,15 +184,11 @@ cd macos
 - UI Automation API 작업 표시줄 감지
 - DWM `DwmSetWindowAttribute` 테마 전환
 
-## Code signing policy
-Windows용 `Groupa.exe`의 코드 서명을 [SignPath Foundation](https://signpath.org)에 신청하는 중입니다. 승인된 뒤의 릴리스부터 서명되며, 그 전의 릴리스는 서명되어 있지 않습니다.
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+## 코드 서명
+Windows용 `Groupa.exe`와 macOS용 `Groupa.app`은 코드 서명이 되어 있지 않습니다. 그래서 처음 실행할 때 Windows에서는 SmartScreen 경고가, macOS에서는 "확인되지 않은 개발자" 경고가 뜰 수 있습니다.
 
 - 릴리스 파일은 이 저장소의 소스에서 GitHub Actions([release.yml](.github/workflows/release.yml))로만 빌드합니다. 사람이 따로 빌드한 파일은 올리지 않습니다.
-- 역할
-  - Committers and reviewers: [Oh-JongJin](https://github.com/Oh-JongJin)
-  - Approvers: [Oh-JongJin](https://github.com/Oh-JongJin)
+- 직접 확인하고 싶다면 [Build from Source](#build-from-source)대로 소스에서 빌드해 쓸 수 있습니다.
 - 개인정보 처리: 아래 [Privacy policy](#privacy-policy)
 
 ## Privacy policy
