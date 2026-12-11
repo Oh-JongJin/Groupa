@@ -2,8 +2,67 @@ import SwiftUI
 
 struct PreferencesView: View {
     @State var prefs: Preferences
-    let onSave: (Preferences) -> Void
+    /// macOS keeps this one (Login Items), not preferences.json.
+    @State var openAtLogin: Bool
+    /// The saved hotkey ("Ctrl+Shift+G") if it could not be registered.
+    let failedHotkey: String?
+    let onSave: (Preferences, Bool) -> Void
     let onCancel: () -> Void
+    /// Opens the release page of a newer version (as the popup's update row does).
+    let onOpenUpdate: (UpdateChecker.Release) -> Void
+
+    /// A newer release, from the last check (automatic or "Check now").
+    @State private var update = UpdateChecker.shared.available
+    @State private var checkingUpdate = false
+    @State private var updateStatus: String?
+
+    private var showsHotkeyProblem: Bool {
+        failedHotkey == prefs.hotkeyModifiers + "+" + prefs.hotkeyKey
+    }
+
+    /// "Check now", "Checking…", or, once a newer release is known, "Download vX.Y.Z".
+    private var updateButtonTitle: String {
+        if checkingUpdate { return L("확인 중…", "Checking…") }
+        if let update { return String(format: L("새 버전 v%@ 내려받기", "Download v%@"), update.version) }
+        return L("업데이트 확인", "Check now")
+    }
+
+    private var updateToggle: some View {
+        Toggle(L("업데이트 자동 확인", "Check for updates automatically"), isOn: $prefs.updateCheckEnabled)
+            .fixedSize()
+    }
+
+    private var updateButton: some View {
+        Button(action: checkOrOpenUpdate) {
+            Text(updateButtonTitle)
+                // Same accent as the popup's update row once there is something to get
+                .foregroundStyle(update != nil && !checkingUpdate ? Color.accentColor : Color.primary)
+        }
+        .disabled(checkingUpdate)
+    }
+
+    private func checkOrOpenUpdate() {
+        if let update {
+            onOpenUpdate(update)
+            return
+        }
+        checkingUpdate = true
+        updateStatus = nil
+        UpdateChecker.shared.checkNow { answered in
+            checkingUpdate = false
+            update = UpdateChecker.shared.available
+            if let update {
+                updateStatus = String(format: L("새 버전(v%@)이 있습니다. 버튼을 누르면 릴리스 페이지가 열립니다.",
+                                                "A new version (v%@) is available. Click the button to open the release page."),
+                                      update.version)
+            } else if answered {
+                updateStatus = L("최신 버전을 사용하고 있습니다.", "You're using the latest version.")
+            } else {
+                updateStatus = L("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.",
+                                 "Could not check for updates. Check your internet connection and try again later.")
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -28,13 +87,27 @@ struct PreferencesView: View {
 
             Divider()
 
+            Toggle(L("로그인 시 열기", "Open at Login"), isOn: $openAtLogin)
+                .help(L("Mac에 로그인하면 Groupa가 메뉴 막대에 바로 나타납니다.",
+                        "Groupa appears in the menu bar as soon as you log in."))
+
             Toggle(L("글로벌 단축키", "Global Hotkey"), isOn: $prefs.hotkeyEnabled)
 
             if prefs.hotkeyEnabled {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-                    GridRow {
+                    GridRow(alignment: .firstTextBaseline) {
                         Text(L("단축키", "Hotkey"))
-                        HotkeyRecorder(modifiers: $prefs.hotkeyModifiers, key: $prefs.hotkeyKey)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HotkeyRecorder(modifiers: $prefs.hotkeyModifiers, key: $prefs.hotkeyKey)
+                            if showsHotkeyProblem {
+                                // Right under the hotkey box so it is clear which setting it means
+                                Text(L("이 조합은 단축키로 쓸 수 없습니다.\n단축키 칸을 눌러 다른 조합을 입력하세요.",
+                                       "This combination can't be used as a hotkey.\nClick the hotkey box and press another one."))
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     }
                     GridRow {
                         Text(L("팝업 위치", "Popup position"))
@@ -48,14 +121,33 @@ struct PreferencesView: View {
 
             Divider()
 
-            Toggle(L("업데이트 자동 확인", "Check for updates automatically"), isOn: $prefs.updateCheckEnabled)
+            VStack(alignment: .leading, spacing: 6) {
+                // Side by side when both fit on one line (Korean), else the button goes below (English)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        updateToggle
+                        Spacer(minLength: 12)
+                        updateButton
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        updateToggle
+                        updateButton
+                    }
+                }
+                if let updateStatus {
+                    Text(updateStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
 
             HStack {
                 Text("Groupa v" + UpdateChecker.currentVersion)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(L("저장", "Save")) { onSave(prefs) }
+                Button(L("저장", "Save")) { onSave(prefs, openAtLogin) }
                     .keyboardShortcut(.defaultAction)
                 Button(L("취소", "Cancel"), action: onCancel)
                     .keyboardShortcut(.cancelAction)

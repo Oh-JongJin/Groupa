@@ -28,7 +28,9 @@ final class UpdateChecker {
     private static let retryInterval: TimeInterval = 60 * 60
 
     private let defaults = UserDefaults.standard
-    private var isChecking = false
+    /// Callers waiting for the check that is running (true when GitHub answered).
+    private var waiters: [(Bool) -> Void] = []
+    private var isChecking: Bool { !waiters.isEmpty }
 
     /// Called on the main thread when `available` changed after a check.
     var onChange: () -> Void = {}
@@ -56,7 +58,15 @@ final class UpdateChecker {
         // Not due yet. (A time far in the future means the clock was changed: check anyway.)
         if now < next && next - now <= UpdateChecker.checkInterval + 3600 { return }
 
-        isChecking = true
+        checkNow { _ in }
+    }
+
+    /// Asks GitHub now, whatever the schedule and even if the automatic check is off (the preferences'
+    /// "Check now" button). `completion` runs on the main thread: true when GitHub answered, so `available`
+    /// is current; false when it could not be reached. Joins a check that is already running.
+    func checkNow(completion: @escaping (Bool) -> Void) {
+        waiters.append(completion)
+        guard waiters.count == 1 else { return }
         let before = available
 
         var request = URLRequest(url: UpdateChecker.latestReleaseAPI, timeoutInterval: 15)
@@ -66,14 +76,18 @@ final class UpdateChecker {
 
         let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
             let release: Release?
+            var answered = false
             if let http = response as? HTTPURLResponse, http.statusCode == 200, let data = data {
+                answered = true
                 release = UpdateChecker.parse(data)
             } else {
                 release = nil
             }
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.isChecking = false
+                let waiters = self.waiters
+                self.waiters = []
+                defer { waiters.forEach { $0(answered) } }
                 if let release = release {
                     self.defaults.set(release.version, forKey: Keys.latestVersion)
                     self.defaults.set(release.url.absoluteString, forKey: Keys.releaseURL)
