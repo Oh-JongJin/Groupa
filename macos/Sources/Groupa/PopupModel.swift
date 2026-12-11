@@ -8,11 +8,22 @@ final class PopupModel: ObservableObject {
     }
 
     @Published private(set) var groups: [LaunchGroup] = []
+    /// Buttons below the app list that ↑/↓ also reach, in their order on screen.
+    enum FooterStop: Equatable {
+        case addApp, undo, groupSettings, preferences, hotkey, update
+    }
+
     @Published var groupIndex = 0 {
-        didSet { if groupIndex != oldValue { selection = nil } }
+        didSet { if groupIndex != oldValue { selection = nil; footerSelection = nil } }
     }
     /// Index of the highlighted item in the current group.
-    @Published var selection: Int?
+    @Published var selection: Int? {
+        didSet { if selection != nil { footerSelection = nil } }
+    }
+    /// The footer button highlighted from the keyboard (never at the same time as an item).
+    @Published var footerSelection: FooterStop? {
+        didSet { if footerSelection != nil { selection = nil } }
+    }
     @Published private(set) var loadError: String?
     @Published private(set) var pendingUndo: PendingUndo?
     /// A newer release to offer at the bottom of the popup (set by the app delegate).
@@ -43,6 +54,7 @@ final class PopupModel: ObservableObject {
         }
         if !groups.indices.contains(groupIndex) { groupIndex = 0 }
         selection = nil
+        footerSelection = nil
         draggingID = nil
         clearUndo()
     }
@@ -57,13 +69,55 @@ final class PopupModel: ObservableObject {
 
     // MARK: - Navigation and launch
 
+    /// The rows of footer buttons on screen right now, top to bottom. The footer's two buttons share one
+    /// row (←/→ move between them); the undo bar replaces that row while it is shown.
+    var footerRows: [[FooterStop]] {
+        var rows: [[FooterStop]] = []
+        if loadError == nil && items.isEmpty { rows.append([.addApp]) }
+        rows.append(pendingUndo != nil ? [.undo] : [.groupSettings, .preferences])
+        if hotkeyProblem != nil { rows.append([.hotkey]) }
+        if update != nil { rows.append([.update]) }
+        return rows
+    }
+
+    /// ↑/↓: each app, then the rows of buttons below them. Stops at the first and last rows instead of wrapping.
     func moveSelection(_ delta: Int) {
-        let count = items.count
+        // ↓ on 그룹 설정 goes across to 환경 설정 first; the row below comes after that
+        if delta > 0 && footerSelection == .groupSettings {
+            footerSelection = .preferences
+            return
+        }
+        let footer = footerRows
+        let count = items.count + footer.count
         guard count > 0 else { return }
-        if let current = selection {
-            selection = (current + delta + count) % count
+        let current: Int? = selection ?? footerSelection.flatMap { stop in
+            footer.firstIndex { $0.contains(stop) }.map { items.count + $0 }
+        }
+        let next = current.map { $0 + delta } ?? (delta > 0 ? 0 : count - 1)
+        guard (0..<count).contains(next) else { return }
+        if next < items.count {
+            selection = next
         } else {
-            selection = delta > 0 ? 0 : count - 1
+            footerSelection = footer[next - items.count].first
+        }
+    }
+
+    /// ←/→ while the footer row is highlighted: move between its two buttons, nothing past either end.
+    /// False when not on that row, so the caller switches groups instead.
+    func moveWithinFooterRow(_ delta: Int) -> Bool {
+        guard footerSelection == .groupSettings || footerSelection == .preferences else { return false }
+        footerSelection = delta > 0 ? .preferences : .groupSettings
+        return true
+    }
+
+    /// Enter on a highlighted footer button does what clicking it does.
+    func activateFooterSelection() {
+        switch footerSelection {
+        case .addApp, .groupSettings: onOpenEditor(groupIndex)
+        case .undo: undoDelete()
+        case .preferences, .hotkey: onOpenPreferences()
+        case .update: if let update { onOpenUpdate(update) }
+        case nil: break
         }
     }
 
@@ -73,7 +127,11 @@ final class PopupModel: ObservableObject {
     }
 
     func launchSelection() {
-        if let selection { launch(selection) }
+        if let selection {
+            launch(selection)
+        } else {
+            activateFooterSelection()
+        }
     }
 
     func launch(_ index: Int) {
@@ -117,6 +175,7 @@ final class PopupModel: ObservableObject {
         undoTimer?.cancel()
         undoTimer = nil
         pendingUndo = nil
+        if footerSelection == .undo { footerSelection = nil } // the bar is gone
     }
 
     // MARK: - Drag to reorder

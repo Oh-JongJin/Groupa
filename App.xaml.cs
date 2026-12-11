@@ -468,6 +468,7 @@ public partial class App : Application
         Brush("ItemFocusBackground", pressed);
         Brush("SeparatorBrush", gray);
         Brush("FooterItemForeground", text);
+        Brush("ItemHintForeground", text); // GrayText is meant for disabled controls
         Brush("TabSelectedBackground", hover);
         Brush("TabSelectedBorder", highlight);
         Brush("TabSelectedForeground", text);
