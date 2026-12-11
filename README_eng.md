@@ -34,6 +34,7 @@ Pin it to your taskbar — click to pop up a list of your favorite apps, just li
 - Theme and language can be set in Preferences and apply as soon as you save
 - Open the popup with a global hotkey (background mode)
 - Start with Windows (in background mode: starts in the tray without opening the popup)
+- If an unexpected error ends Groupa while it runs in the background, it restarts itself and tells you with a notification (details in `error.log`)
 - When a new version is out, the popup shows an update button — one click downloads it, replaces the exe and restarts (see [Updates](#updates))
 - Single exe, no installation required
 
@@ -96,6 +97,7 @@ Groupa is a single exe without an installer; these steps remove it completely.
 - Clicking it downloads `Groupa_vX.Y.Z_Windows.zip`, verifies its size and SHA-256, replaces `Groupa.exe` and restarts. The path stays the same, so the taskbar pin and your settings are kept.
 - The previous exe is renamed to `Groupa.old.exe` and deleted automatically on the next start.
 - If it fails (offline, folder not writable, …) the current version is left in place and a button opens the release page.
+- macOS checks the same way (automatically and with **Check now**) but does not replace the app itself: the button becomes **Download vX.Y.Z** and opens the release page (see [macOS](#macos) below).
 
 ## Build from Source
 ```bash
@@ -124,7 +126,9 @@ A macOS build ships alongside Windows from v1.4.0. Click the menu bar icon to ge
 - Reorder with `Option+↑` / `Option+↓`; `Cmd+Z` also undoes a quick delete
 - Settings files are stored in `~/Library/Application Support/Groupa` in the same format
 - It always stays in the menu bar, so the `background_enabled` and `start_with_windows` settings are not used (the global hotkey still works)
-- A new version is only announced in the popup; clicking opens the release page (the app is not replaced automatically)
+- To open it when you log in, turn on **Open at Login** in Preferences. This is registered in macOS Login Items, not stored in `preferences.json`
+- A hotkey that another app also uses still registers. A combination that can't be a hotkey here (e.g. `Tab` set on Windows) is shown at the bottom of the popup and in the menu bar icon's tooltip
+- When a new version exists, the bottom of the popup and the **Check now** button in Preferences show **Download vX.Y.Z**, which opens the release page. The app is not replaced for you: replace the one in Applications with the downloaded `Groupa.app` (your settings are kept)
 
 **Build from source** (requires Xcode)
 ```bash
@@ -175,6 +179,8 @@ Settings files are stored in `%LOCALAPPDATA%\Groupa` (auto-generated on first ru
 >
 > A hotkey that another program already uses can't be registered. The Preferences window says so before saving; if it fails while running, a notification and the tray icon's tooltip say so.
 >
+> Unexpected errors are written to `error.log` in the same folder (renamed to `error.old.log` past about 512 KB). So that the same error can't end it over and over, Groupa is not restarted if it ends within a minute of starting, or within 10 minutes of restarting itself. Attaching the log helps when you report a problem. File paths in it may contain your Windows user name (`C:\Users\name\...`): check it, and remove that if needed, before posting it in a public issue.
+>
 > Before deleting Groupa.exe while `Start with Windows` is on, turn the option off in Preferences first (this removes the startup entry).
 
 ## Tech Stack
@@ -197,7 +203,7 @@ Groupa collects no user information and never sends your app list or settings an
 - **Update check**: about once a day it reads this repository's latest release from `api.github.com`. The request carries only the app name and version (e.g. `Groupa/1.5.0`). Turn off **Check for updates automatically** in Preferences and it no longer connects.
 - **Update download**: only when you click the update button in the popup, the release file is downloaded from `github.com` (on macOS the release page opens in your browser instead).
 
-These connections are subject to the [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) (as with any web request, GitHub can see the IP address it comes from). Settings and the app list are stored only on your computer (`%LOCALAPPDATA%\Groupa`; on macOS `~/Library/Application Support/Groupa`).
+These connections are subject to the [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) (as with any web request, GitHub can see the IP address it comes from). Settings and the app list are stored only on your computer (`%LOCALAPPDATA%\Groupa`; on macOS `~/Library/Application Support/Groupa`). The Windows error log (`error.log`) also stays in that folder and is never sent anywhere.
 
 ## License
 MIT License
