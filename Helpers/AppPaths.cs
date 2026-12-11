@@ -27,6 +27,9 @@ public static class AppPaths
     public static string UpdateStatePath => Path.Combine(_dataDir, "update.json");
     /// <summary>Scratch folder for a downloaded update; removed again afterwards.</summary>
     public static string UpdateDownloadDir => Path.Combine(_dataDir, "update");
+    /// <summary>Unexpected errors (see CrashHandler); stays on this PC.</summary>
+    public static string ErrorLogPath => Path.Combine(_dataDir, "error.log");
+    public static string ErrorLogOldPath => Path.Combine(_dataDir, "error.old.log");
 
     private static void MigrateIfNeeded(string fileName)
     {

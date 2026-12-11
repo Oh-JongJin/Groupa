@@ -25,6 +25,7 @@ public static class Program
     private static void RunApp()
     {
         var app = new App();
+        Helpers.CrashHandler.Install(app);
         app.InitializeComponent();
         app.Run();
     }
