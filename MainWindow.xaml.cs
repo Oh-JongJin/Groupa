@@ -35,6 +35,14 @@ public class AppDisplayItem : INotifyPropertyChanged
         set { _icon = value; OnPropertyChanged(); }
     }
 
+    private string _numberHint = "";
+    /// <summary>"1".."9" for the first nine items (the number keys launch them), else empty.</summary>
+    public string NumberHint
+    {
+        get => _numberHint;
+        set { if (_numberHint != value) { _numberHint = value; OnPropertyChanged(); } }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -224,6 +232,10 @@ public partial class MainWindow : Window
                 Icon = cachedIcon
             });
         }
+
+        // Keep the 1-9 hints in step with removals, undo and reordering
+        _displayItems.CollectionChanged += (_, _) => UpdateNumberHints();
+        UpdateNumberHints();
 
         AppList.ItemsSource = _displayItems;
         UpdateEmptyState();
@@ -563,7 +575,8 @@ public partial class MainWindow : Window
     }
 
     // === Keyboard navigation ===
-    // ↑/↓ move between apps, Enter launches, 1–9 launch directly, ←/→ or Ctrl+(Shift+)Tab switch groups,
+    // ↑/↓ move between apps and the buttons below them, Enter launches (or presses the focused button),
+    // 1–9 launch directly, ←/→ or Ctrl+(Shift+)Tab switch groups (←/→ on the footer: between its buttons),
     // Ctrl+Z undoes a quick delete, Esc closes.
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -593,19 +606,21 @@ public partial class MainWindow : Window
         switch (key)
         {
             case Key.Down:
-                MoveItemFocus(+1);
+                MoveFocus(+1);
                 e.Handled = true;
                 return;
             case Key.Up:
-                MoveItemFocus(-1);
+                MoveFocus(-1);
                 e.Handled = true;
                 return;
             case Key.Left:
-                SwitchGroup(-1);
-                e.Handled = true;
-                return;
             case Key.Right:
-                SwitchGroup(+1);
+                // On the footer row ←/→ only move between its two buttons (nothing past either end);
+                // everywhere else they switch groups
+                if (BtnSettings.IsKeyboardFocused || BtnPreferences.IsKeyboardFocused)
+                    (key == Key.Left ? BtnSettings : BtnPreferences).Focus();
+                else
+                    SwitchGroup(key == Key.Left ? -1 : +1);
                 e.Handled = true;
                 return;
             case Key.Enter:
@@ -631,6 +646,14 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Number the first nine items, matching the 1-9 keys (see OnKeyDown).</summary>
+    private void UpdateNumberHints()
+    {
+        if (_displayItems == null) return;
+        for (int i = 0; i < _displayItems.Count; i++)
+            _displayItems[i].NumberHint = i < 9 ? (i + 1).ToString() : "";
+    }
+
     private int FocusedItemIndex()
     {
         if (_displayItems == null) return -1;
@@ -639,15 +662,58 @@ public partial class MainWindow : Window
         return -1;
     }
 
-    private void MoveItemFocus(int delta)
+    /// <summary>
+    /// The rows ↑/↓ step through, top to bottom: each app (by index), then the buttons below them. The
+    /// footer's two buttons share one row (←/→ move between them). The undo bar covers the footer while it
+    /// is shown, so its button stands in for that row.
+    /// </summary>
+    private List<object> FocusRows()
     {
-        if (_displayItems == null || _displayItems.Count == 0) return;
+        var rows = new List<object>();
+        if (_displayItems != null)
+            for (int i = 0; i < _displayItems.Count; i++)
+                rows.Add(i);
+        if (BtnEmptyAdd.IsVisible)
+            rows.Add(BtnEmptyAdd);
+        if (UndoBar.IsVisible)
+            rows.Add(BtnUndo);
+        else
+            rows.Add(new[] { BtnSettings, BtnPreferences });
+        if (BtnUpdate.IsVisible)
+            rows.Add(BtnUpdate);
+        return rows;
+    }
 
-        int current = FocusedItemIndex();
-        int next = current < 0
-            ? (delta > 0 ? 0 : _displayItems.Count - 1)
-            : (current + delta + _displayItems.Count) % _displayItems.Count;
-        FocusItem(next);
+    /// <summary>↑/↓: the row above or below. Stops at the first and last rows instead of wrapping.</summary>
+    private void MoveFocus(int delta)
+    {
+        // ↓ on 그룹 설정 goes across to 환경 설정 first; the row below comes after that
+        if (delta > 0 && BtnSettings.IsKeyboardFocused)
+        {
+            BtnPreferences.Focus();
+            return;
+        }
+
+        var rows = FocusRows();
+        if (rows.Count == 0) return;
+
+        int current = FocusedItemIndex(); // apps come first, so an app's index is its row index
+        if (current < 0)
+            current = rows.FindIndex(r => r switch
+            {
+                Button b => b.IsKeyboardFocused,
+                Button[] row => row.Any(b => b.IsKeyboardFocused),
+                _ => false,
+            });
+        int next = current < 0 ? (delta > 0 ? 0 : rows.Count - 1) : current + delta;
+        if (next < 0 || next >= rows.Count) return;
+
+        switch (rows[next])
+        {
+            case int index: FocusItem(index); break;
+            case Button button: button.Focus(); break;
+            case Button[] row: row[0].Focus(); break;
+        }
     }
 
     private void FocusItem(int index)

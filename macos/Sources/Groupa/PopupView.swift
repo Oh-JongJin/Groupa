@@ -64,6 +64,11 @@ struct PopupView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Button(L("앱 추가", "Add App")) { model.onOpenEditor(model.groupIndex) }
+                    // Reached with ↑/↓ like the footer buttons
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.accentColor, lineWidth: 2)
+                        .padding(-2)
+                        .opacity(model.footerSelection == .addApp ? 1 : 0))
             }
             .frame(maxWidth: .infinity)
             .padding(20)
@@ -112,11 +117,12 @@ struct PopupView: View {
             Button { model.onOpenEditor(model.groupIndex) } label: {
                 Label(L("그룹 설정", "Group Settings"), systemImage: "square.grid.2x2")
             }
+            .buttonStyle(FooterButtonStyle(highlighted: model.footerSelection == .groupSettings))
             Button { model.onOpenPreferences() } label: {
                 Label(L("환경 설정", "Preferences"), systemImage: "gearshape")
             }
+            .buttonStyle(FooterButtonStyle(highlighted: model.footerSelection == .preferences))
         }
-        .buttonStyle(FooterButtonStyle())
         .padding(5)
     }
 
@@ -126,7 +132,7 @@ struct PopupView: View {
             Label(String(format: L("새 버전 v%@ 내려받기", "Download v%@"), update.version),
                   systemImage: "arrow.down.circle")
         }
-        .buttonStyle(FooterButtonStyle(prominent: true))
+        .buttonStyle(FooterButtonStyle(prominent: true, highlighted: model.footerSelection == .update))
         .padding(5)
         .help(L("새 버전이 있습니다. 누르면 릴리스 페이지가 열립니다.",
                 "A new version is available. Click to open the release page."))
@@ -138,7 +144,7 @@ struct PopupView: View {
             Label(text, systemImage: "exclamationmark.triangle")
                 .lineLimit(1)
         }
-        .buttonStyle(FooterButtonStyle(prominent: true))
+        .buttonStyle(FooterButtonStyle(prominent: true, highlighted: model.footerSelection == .hotkey))
         .padding(5)
         .help(L("이 조합은 단축키로 쓸 수 없습니다. 누르면 환경 설정이 열립니다.",
                 "This combination can't be used as a hotkey. Click to open the preferences."))
@@ -153,7 +159,8 @@ struct PopupView: View {
                 .padding(.leading, 9)
             Spacer(minLength: 4)
             Button(L("실행 취소", "Undo")) { model.undoDelete() }
-                .buttonStyle(FooterButtonStyle(fillsWidth: false, prominent: true))
+                .buttonStyle(FooterButtonStyle(fillsWidth: false, prominent: true,
+                                               highlighted: model.footerSelection == .undo))
         }
         .padding(5)
     }
@@ -177,32 +184,44 @@ private struct ReorderDropDelegate: DropDelegate {
     }
 }
 
-/// Text button that highlights on hover, like the item rows.
+/// Text button that highlights on hover, like the item rows. `highlighted`: reached with ↑/↓, drawn like
+/// a selected item row.
 private struct FooterButtonStyle: ButtonStyle {
     var fillsWidth = true
     var prominent = false
+    var highlighted = false
 
     func makeBody(configuration: Configuration) -> some View {
-        FooterButtonBody(configuration: configuration, fillsWidth: fillsWidth, prominent: prominent)
+        FooterButtonBody(configuration: configuration, fillsWidth: fillsWidth, prominent: prominent,
+                         highlighted: highlighted)
     }
 
     private struct FooterButtonBody: View {
         let configuration: Configuration
         let fillsWidth: Bool
         let prominent: Bool
+        let highlighted: Bool
         @State private var isHovered = false
+
+        private var foreground: AnyShapeStyle {
+            if highlighted { return AnyShapeStyle(Color.white) }
+            if prominent { return AnyShapeStyle(Color.accentColor) }
+            return AnyShapeStyle(isHovered ? .primary : .secondary)
+        }
+
+        private var fill: Color {
+            if highlighted { return .accentColor }
+            return Color.primary.opacity(configuration.isPressed ? 0.18 : (isHovered ? 0.1 : 0))
+        }
 
         var body: some View {
             configuration.label
                 .font(.callout)
-                .foregroundStyle(prominent ? AnyShapeStyle(Color.accentColor)
-                                 : AnyShapeStyle(isHovered ? .primary : .secondary))
+                .foregroundStyle(foreground)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.primary.opacity(configuration.isPressed ? 0.18 : (isHovered ? 0.1 : 0))))
+                .background(RoundedRectangle(cornerRadius: 6).fill(fill))
                 .contentShape(Rectangle())
                 .onHover { isHovered = $0 }
         }

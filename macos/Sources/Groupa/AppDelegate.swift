@@ -236,8 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         switch event.keyCode {
         case 125: model.moveSelection(1); return true
         case 126: model.moveSelection(-1); return true
-        case 123: model.switchGroup(-1); return true
-        case 124: model.switchGroup(1); return true
+        // ←/→ move between the footer's two buttons when one is highlighted, else switch groups
+        case 123: if !model.moveWithinFooterRow(-1) { model.switchGroup(-1) }; return true
+        case 124: if !model.moveWithinFooterRow(1) { model.switchGroup(1) }; return true
         case 36, 76: model.launchSelection(); return true
         case 53: popover.performClose(nil); return true
         default: break

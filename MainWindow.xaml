@@ -104,6 +104,18 @@
                                         Tag="{Binding Icon}"
                                         Click="AppItem_Click"
                                         HorizontalContentAlignment="Left"/>
+                                <!-- 1-9: the number key that launches this item. The delete button takes its
+                                     place on hover (same as macOS). -->
+                                <TextBlock x:Name="NumberHint"
+                                           Text="{Binding NumberHint}"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0"
+                                           Width="24"
+                                           TextAlignment="Center"
+                                           FontSize="12"
+                                           IsHitTestVisible="False"
+                                           Foreground="{DynamicResource ItemHintForeground}"/>
                                 <Button x:Name="DeleteBtn"
                                         Content="✕"
                                         HorizontalAlignment="Right"
@@ -125,6 +137,9 @@
                                                 <DoubleAnimation Storyboard.TargetName="DeleteBtn"
                                                                  Storyboard.TargetProperty="Opacity"
                                                                  To="1" Duration="0:0:0.15"/>
+                                                <DoubleAnimation Storyboard.TargetName="NumberHint"
+                                                                 Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.15"/>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </EventTrigger>
@@ -134,6 +149,9 @@
                                                 <DoubleAnimation Storyboard.TargetName="DeleteBtn"
                                                                  Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.15"/>
+                                                <DoubleAnimation Storyboard.TargetName="NumberHint"
+                                                                 Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.15"/>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </EventTrigger>

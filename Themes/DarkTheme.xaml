@@ -10,6 +10,8 @@
     <SolidColorBrush x:Key="ItemFocusBackground" Color="#24FFFFFF" />
     <SolidColorBrush x:Key="SeparatorBrush" Color="#15FFFFFF" />
     <SolidColorBrush x:Key="FooterItemForeground" Color="#99FFFFFF" />
+    <!-- Number hint (1-9) at the right of a popup item -->
+    <SolidColorBrush x:Key="ItemHintForeground" Color="#8AFFFFFF" />
 
     <!-- Tab selection brushes -->
     <SolidColorBrush x:Key="TabSelectedBackground" Color="#45000000" />
@@ -45,15 +47,17 @@
                 <ControlTemplate TargetType="Button">
                     <Grid>
                     <Border x:Name="FocusFill" CornerRadius="4" Background="{StaticResource ItemFocusBackground}" Visibility="Collapsed" />
-                    <Border x:Name="ItemBorder" CornerRadius="4" Padding="12,8">
+                    <!-- Right padding keeps the name clear of the number hint / delete button laid over it -->
+                    <Border x:Name="ItemBorder" CornerRadius="4" Padding="12,8,40,8">
                         <Border.Background>
                             <SolidColorBrush Color="{StaticResource TransparentColor}" />
                         </Border.Background>
-                        <StackPanel Orientation="Horizontal">
-                            <Image Source="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}"
+                        <!-- DockPanel (not StackPanel) so a long name is cut with "…" at the popup's max width -->
+                        <DockPanel>
+                            <Image DockPanel.Dock="Left" Source="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}"
                                    Width="24" Height="24" Margin="0,0,12,0" />
                             <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+                        </DockPanel>
                     </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -105,16 +109,24 @@
         <Setter Property="Foreground" Value="{StaticResource FooterItemForeground}" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13" />
+        <!-- Keyboard focus is shown by FocusFill below instead of the classic dotted rectangle -->
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="ItemBorder" CornerRadius="4" Padding="12,6">
-                        <Border.Background>
-                            <SolidColorBrush Color="{StaticResource TransparentColor}" />
-                        </Border.Background>
-                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="FocusFill" CornerRadius="4" Background="{StaticResource ItemFocusBackground}" Visibility="Collapsed" />
+                        <Border x:Name="ItemBorder" CornerRadius="4" Padding="12,6">
+                            <Border.Background>
+                                <SolidColorBrush Color="{StaticResource TransparentColor}" />
+                            </Border.Background>
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusFill" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <EventTrigger RoutedEvent="MouseEnter">
                             <BeginStoryboard>
                                 <Storyboard>
