@@ -29,15 +29,12 @@ struct PopupView: View {
         .frame(width: 280)
     }
 
-    /// Whether every group name can be read in a segmented control as wide as the popup. Measured
-    /// rather than left to the control, which clips its ends when it runs out of room.
+    /// Whether every group name can be read in a segmented control as wide as the popup. Asked of a
+    /// real control up front: the one in the popup clips both ends when it runs out of room.
     private var groupTabsFit: Bool {
-        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
-        let segmentPadding: CGFloat = 22
-        let needed = model.groups.reduce(CGFloat(0)) { total, group in
-            total + (group.name as NSString).size(withAttributes: [.font: font]).width + segmentPadding
-        }
-        return needed <= 280 - 20
+        let probe = NSSegmentedControl(labels: model.groups.map(\.name), trackingMode: .selectOne,
+                                       target: nil, action: nil)
+        return probe.fittingSize.width <= 280 - 20
     }
 
     @ViewBuilder
