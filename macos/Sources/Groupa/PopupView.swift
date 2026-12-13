@@ -29,16 +29,36 @@ struct PopupView: View {
         .frame(width: 280)
     }
 
+    /// Whether every group name can be read in a segmented control as wide as the popup. Measured
+    /// rather than left to the control, which clips its ends when it runs out of room.
+    private var groupTabsFit: Bool {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let segmentPadding: CGFloat = 22
+        let needed = model.groups.reduce(CGFloat(0)) { total, group in
+            total + (group.name as NSString).size(withAttributes: [.font: font]).width + segmentPadding
+        }
+        return needed <= 280 - 20
+    }
+
     @ViewBuilder
     private var header: some View {
         if model.groups.count > 1 {
-            Picker("", selection: $model.groupIndex) {
-                ForEach(model.groups.indices, id: \.self) { index in
-                    Text(model.groups[index].name).tag(index)
+            // Tabs while they fit; with many (or long) group names, a menu listing all of them instead.
+            Group {
+                if groupTabsFit {
+                    Picker("", selection: $model.groupIndex) {
+                        ForEach(model.groups.indices, id: \.self) { index in
+                            Text(model.groups[index].name).tag(index)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                } else {
+                    Dropdown(selection: $model.groupIndex, options: model.groups.indices.map { index in
+                        (index, model.groups[index].name.isEmpty ? " " : model.groups[index].name)
+                    })
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             .padding(10)
         } else {
             Text(model.groups.first?.name ?? "Groupa")

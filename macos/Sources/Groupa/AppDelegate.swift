@@ -11,6 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var editorKeyMonitor: Any?
     /// Invisible window the popover hangs from when it opens at the mouse cursor.
     private var cursorAnchor: NSWindow?
+    /// The app that was in front when the popup opened.
+    private var appBeforePopup: NSRunningApplication?
+    /// Set when the popup is dismissed without doing anything (Esc, hotkey or icon again).
+    private var returnFocusOnClose = false
 
     private var editorWindow: NSWindow?
     private var editorModel: EditorModel?
@@ -149,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             statusItem.button?.performClick(nil)
             statusItem.menu = nil
         } else if popover.isShown {
-            popover.performClose(nil)
+            dismissPopover()
         } else {
             showPopover(atCursor: false)
         }
@@ -160,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     private func hotkeyPressed() {
         if popover.isShown {
-            popover.performClose(nil)
+            dismissPopover()
         } else {
             showPopover(atCursor: prefs.popupPosition == "cursor")
         }
@@ -168,8 +172,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     // MARK: - Popup
 
+    /// Closes the popup with nothing chosen, giving the keyboard back to the app that had it. Without
+    /// this Groupa stays the active app with no window, and typing goes nowhere until a click.
+    private func dismissPopover() {
+        returnFocusOnClose = true
+        popover.performClose(nil)
+    }
+
     private func showPopover(atCursor: Bool) {
         guard !popover.isShown else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        appBeforePopup = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        returnFocusOnClose = false
         model.reload() // pick up edits made to config.json
         refreshUpdate()
         checkForUpdate()
@@ -212,13 +226,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         popupKeyMonitor = nil
         cursorAnchor?.orderOut(nil)
         cursorAnchor = nil
+        model.endDrag() // a drag released outside the list still keeps its new order
+
+        // Not when a Groupa window is up or opening: that one keeps the keyboard.
+        let hasWindow = NSApp.windows.contains { $0.isVisible && $0.canBecomeKey && !($0 === popover.contentViewController?.view.window) }
+        if returnFocusOnClose && NSApp.isActive && !hasWindow {
+            if let app = appBeforePopup, !app.isTerminated {
+                app.activate()
+            } else {
+                NSApp.deactivate()
+            }
+        }
+        returnFocusOnClose = false
+        appBeforePopup = nil
     }
 
     /// Mirrors the Windows popup: Up/Down, Enter, 1-9, Left/Right and Ctrl+Tab, Ctrl/Cmd+Z, Esc.
     private func handlePopupKey(_ event: NSEvent) -> Bool {
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
 
-        if (mods == .command || mods == .control), event.charactersIgnoringModifiers == "z" {
+        // By key code: with a Korean input source the character is "ㅋ", not "z".
+        if (mods == .command || mods == .control), event.keyCode == 6 {
             model.undoDelete()
             return true
         }
@@ -240,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         case 123: if !model.moveWithinFooterRow(-1) { model.switchGroup(-1) }; return true
         case 124: if !model.moveWithinFooterRow(1) { model.switchGroup(1) }; return true
         case 36, 76: model.launchSelection(); return true
-        case 53: popover.performClose(nil); return true
+        case 53: dismissPopover(); return true
         default: break
         }
 

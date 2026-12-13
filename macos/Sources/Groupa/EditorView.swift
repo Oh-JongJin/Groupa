@@ -47,6 +47,7 @@ final class EditorModel: ObservableObject {
         guard !paths.isEmpty else { return }
         let newItems = paths.map { LaunchItem(entry: AppEntry(path: $0)) }
         groups[groupIndex].items.append(contentsOf: newItems)
+        groups[groupIndex].disambiguateURLNames()
         selection = newItems.last?.id
     }
 

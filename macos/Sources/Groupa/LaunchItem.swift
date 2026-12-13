@@ -7,7 +7,7 @@ struct LaunchItem: Identifiable {
     let url: URL?
     let icon: NSImage
     /// Name used when the entry has no custom name.
-    let autoName: String
+    private(set) var autoName: String
 
     var isAvailable: Bool { url != nil }
 
@@ -18,7 +18,8 @@ struct LaunchItem: Identifiable {
 
     /// Path line for the group editor; empty when it would repeat the name (URLs).
     var secondaryText: String {
-        let shown = (entry.path as NSString).abbreviatingWithTildeInPath
+        // Only file paths: abbreviating a URL as a path would collapse the "//" after the scheme.
+        let shown = isWebURL ? entry.path : (entry.path as NSString).abbreviatingWithTildeInPath
         return shown == name ? "" : shown
     }
 
@@ -37,6 +38,22 @@ struct LaunchItem: Identifiable {
 
         icon = Self.icon(for: url)
     }
+
+    /// Host plus path ("github.com/anthropics") for a web URL, nil for anything else.
+    private var detailedURLName: String? {
+        guard let url, !url.isFileURL, let host = url.host else { return nil }
+        var path = url.path.removingPercentEncoding ?? url.path
+        while path.hasSuffix("/") { path.removeLast() }
+        return path.isEmpty ? nil : host + path
+    }
+
+    /// Web URLs are named after their host; several from one site would all read the same, so those
+    /// get the path as well.
+    mutating func useDetailedURLName() {
+        if let detailed = detailedURLName { autoName = detailed }
+    }
+
+    var isWebURL: Bool { url.map { !$0.isFileURL } ?? false }
 
     /// Sets a custom name. Empty, or the same as the automatic name, keeps the automatic one.
     mutating func rename(_ newName: String) {
@@ -104,6 +121,16 @@ struct LaunchGroup {
     init(_ group: AppGroup) {
         name = group.groupName
         items = group.apps.map(LaunchItem.init(entry:))
+        disambiguateURLNames()
+    }
+
+    /// Gives web URLs that would show the same name as another item their path too.
+    mutating func disambiguateURLNames() {
+        var counts: [String: Int] = [:]
+        for item in items { counts[item.name, default: 0] += 1 }
+        for index in items.indices where items[index].isWebURL && counts[items[index].name, default: 0] > 1 {
+            items[index].useDetailedURLName()
+        }
     }
 
     var appGroup: AppGroup {
