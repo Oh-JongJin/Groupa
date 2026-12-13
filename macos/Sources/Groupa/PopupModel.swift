@@ -14,7 +14,12 @@ final class PopupModel: ObservableObject {
     }
 
     @Published var groupIndex = 0 {
-        didSet { if groupIndex != oldValue { selection = nil; footerSelection = nil } }
+        didSet {
+            guard groupIndex != oldValue else { return }
+            selection = nil
+            footerSelection = nil
+            clearUndo() // an undo only applies to the group it was made in
+        }
     }
     /// Index of the highlighted item in the current group.
     @Published var selection: Int? {

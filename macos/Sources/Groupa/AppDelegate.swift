@@ -11,6 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var editorKeyMonitor: Any?
     /// Invisible window the popover hangs from when it opens at the mouse cursor.
     private var cursorAnchor: NSWindow?
+    /// The app that was in front when the popup opened.
+    private var appBeforePopup: NSRunningApplication?
+    /// Set when the popup is dismissed with nothing chosen (Esc, hotkey or icon again).
+    private var returnFocusOnClose = false
 
     private var editorWindow: NSWindow?
     private var editorModel: EditorModel?
@@ -149,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             statusItem.button?.performClick(nil)
             statusItem.menu = nil
         } else if popover.isShown {
-            popover.performClose(nil)
+            dismissPopover()
         } else {
             showPopover(atCursor: false)
         }
@@ -160,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     private func hotkeyPressed() {
         if popover.isShown {
-            popover.performClose(nil)
+            dismissPopover()
         } else {
             showPopover(atCursor: prefs.popupPosition == "cursor")
         }
@@ -168,8 +172,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     // MARK: - Popup
 
+    /// Closes the popup with nothing chosen, giving the keyboard back to the app that had it. Without
+    /// this Groupa stays the active app with no window, and typing goes nowhere until a click.
+    private func dismissPopover() {
+        guard popover.isShown else { return }
+        returnFocusOnClose = true
+        // Without the fade: popoverDidClose, where the keyboard is handed back, would otherwise
+        // arrive only after the animation, at times more than a second later.
+        popover.animates = false
+        popover.performClose(nil)
+        popover.animates = true
+    }
+
+    /// Makes the app that was in front before the popup the active one again.
+    private func returnFocus() {
+        // Not when a Groupa window is up: that one keeps the keyboard.
+        let hasWindow = NSApp.windows.contains { $0.isVisible && $0.canBecomeKey }
+        guard NSApp.isActive, !hasWindow else { return }
+        if let app = appBeforePopup, !app.isTerminated {
+            // macOS 14+ wants the active app to yield before another one's activate() is honoured.
+            if #available(macOS 14.0, *) {
+                NSApp.yieldActivation(to: app)
+            }
+            app.activate()
+        } else {
+            NSApp.deactivate()
+        }
+    }
+
     private func showPopover(atCursor: Bool) {
         guard !popover.isShown else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        appBeforePopup = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        returnFocusOnClose = false
         model.reload() // pick up edits made to config.json
         refreshUpdate()
         checkForUpdate()
@@ -179,13 +214,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
         if atCursor {
             let mouse = NSEvent.mouseLocation
-            let anchor = NSWindow(
-                contentRect: NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1),
-                styleMask: .borderless, backing: .buffered, defer: false)
-            anchor.isOpaque = false
-            anchor.backgroundColor = .clear
-            anchor.level = .popUpMenu
-            anchor.isReleasedWhenClosed = false
+            // One window, kept and moved: a popover whose last anchor window is gone closes itself
+            // half a second after it is next shown at the menu bar icon.
+            let anchor = cursorAnchor ?? {
+                let window = NSWindow(
+                    contentRect: NSRect(x: 0, y: 0, width: 1, height: 1),
+                    styleMask: .borderless, backing: .buffered, defer: false)
+                window.isOpaque = false
+                window.backgroundColor = .clear
+                window.level = .popUpMenu
+                window.isReleasedWhenClosed = false
+                window.ignoresMouseEvents = true
+                return window
+            }()
+            anchor.setFrameOrigin(mouse)
             anchor.orderFront(nil)
             cursorAnchor = anchor
             if let view = anchor.contentView {
@@ -211,14 +253,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
         popupKeyMonitor = nil
         cursorAnchor?.orderOut(nil)
-        cursorAnchor = nil
+        model.endDrag() // a drag released outside the list still keeps its new order
+
+        if returnFocusOnClose {
+            returnFocusOnClose = false
+            returnFocus()
+        }
+    }
+
+    /// The key labelled Z on this keyboard layout. With an input source that has no Latin letters
+    /// (Korean gives "ㅋ" here) the character can't tell, so the Z position of a US keyboard counts.
+    private func isUndoKey(_ event: NSEvent) -> Bool {
+        let char = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        if char == "z" { return true }
+        let isLatin = char.unicodeScalars.allSatisfy { $0.isASCII }
+        return !isLatin && event.keyCode == 6
     }
 
     /// Mirrors the Windows popup: Up/Down, Enter, 1-9, Left/Right and Ctrl+Tab, Ctrl/Cmd+Z, Esc.
     private func handlePopupKey(_ event: NSEvent) -> Bool {
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
 
-        if (mods == .command || mods == .control), event.charactersIgnoringModifiers == "z" {
+        if (mods == .command || mods == .control), isUndoKey(event) {
             model.undoDelete()
             return true
         }
@@ -240,7 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         case 123: if !model.moveWithinFooterRow(-1) { model.switchGroup(-1) }; return true
         case 124: if !model.moveWithinFooterRow(1) { model.switchGroup(1) }; return true
         case 36, 76: model.launchSelection(); return true
-        case 53: popover.performClose(nil); return true
+        case 53: dismissPopover(); return true
         default: break
         }
 

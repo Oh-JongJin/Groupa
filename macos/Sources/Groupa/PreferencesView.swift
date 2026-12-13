@@ -160,7 +160,7 @@ struct PreferencesView: View {
     }
 }
 
-/// Click, then press a key combination (at least one modifier). Esc cancels.
+/// Click, then press a key combination (with Ctrl, Option or Cmd). Esc cancels.
 private struct HotkeyRecorder: View {
     @Binding var modifiers: String
     @Binding var key: String
@@ -189,8 +189,10 @@ private struct HotkeyRecorder: View {
                 stop()
                 return nil
             }
+            // Needs Ctrl, Option or Cmd: Shift+G alone would be typing a capital G.
+            guard !event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
+                  let name = Hotkey.keyName(for: event.keyCode) else { return nil }
             let mods = Hotkey.modifierString(event.modifierFlags)
-            guard !mods.isEmpty, let name = Hotkey.keyName(for: event.keyCode) else { return nil }
             modifiers = mods
             key = name
             stop()

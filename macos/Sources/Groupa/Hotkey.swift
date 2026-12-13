@@ -65,12 +65,14 @@ final class HotkeyManager {
     private var hotKeyRef: EventHotKeyRef?
     private var handlerInstalled = false
 
-    /// Registers the global hotkey, replacing any previous one. Returns false if it could not be registered.
+    /// Registers the global hotkey, replacing any previous one. Returns false if it could not be registered
+    /// (unknown key, or no modifier other than Shift).
     @discardableResult
     func register(modifiers: String, key: String) -> Bool {
         unregister()
         let mods = Hotkey.carbonModifiers(modifiers)
-        guard mods != 0, let code = Hotkey.keyCode(for: key) else { return false }
+        // Shift alone would take a plain capital letter away from every app.
+        guard mods & ~UInt32(shiftKey) != 0, let code = Hotkey.keyCode(for: key) else { return false }
 
         if !handlerInstalled {
             var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
