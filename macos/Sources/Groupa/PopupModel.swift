@@ -36,6 +36,21 @@ final class PopupModel: ObservableObject {
     /// Set while the global hotkey is enabled but could not be registered (set by the app delegate).
     @Published var hotkeyProblem: String?
 
+    /// What is typed while the popup is open. Not empty: the list shows the matches from every group.
+    @Published var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            footerSelection = nil
+            // The best match is ready for Enter
+            selection = isSearching && !rows.isEmpty ? 0 : nil
+            ignoreHover()
+        }
+    }
+    /// The (mostly invisible) text field that receives the typing; the app delegate keeps it focused.
+    weak var searchField: NSTextField?
+    /// Rows moving under a resting mouse pointer report a hover; until this time that is not the user.
+    private(set) var hoverIgnoredUntil = Date.distantPast
+
     /// Item being dragged to reorder.
     var draggingID: UUID?
     private var undoTimer: DispatchWorkItem?
@@ -49,6 +64,42 @@ final class PopupModel: ObservableObject {
         groups.indices.contains(groupIndex) ? groups[groupIndex].items : []
     }
 
+    /// A line of the list: an item, and the name of its group when it comes from another one (search).
+    struct Row: Identifiable {
+        let item: LaunchItem
+        let groupName: String?
+        var id: UUID { item.id }
+    }
+
+    private var searchText: String { query.trimmingCharacters(in: .whitespaces) }
+    var isSearching: Bool { !searchText.isEmpty }
+
+    /// The current group's items, or while searching the matches from every group: names that start
+    /// with the text first, then names or paths that contain it; the current group before the others.
+    var rows: [Row] {
+        guard isSearching else { return items.map { Row(item: $0, groupName: nil) } }
+        let needle = searchText
+        var starting: [Row] = []
+        var containing: [Row] = []
+        let order = [groupIndex] + groups.indices.filter { $0 != groupIndex }
+        for index in order where groups.indices.contains(index) {
+            let groupName = index == groupIndex ? nil : groups[index].name
+            for item in groups[index].items {
+                let row = Row(item: item, groupName: groupName)
+                if SearchText.matches(item.name, needle, anchored: true) {
+                    starting.append(row)
+                } else if SearchText.matches(item.name, needle) || SearchText.matches(item.entry.path, needle) {
+                    containing.append(row)
+                }
+            }
+        }
+        return starting + containing
+    }
+
+    func ignoreHover(for seconds: TimeInterval = 0.4) {
+        hoverIgnoredUntil = Date().addingTimeInterval(seconds)
+    }
+
     func reload() {
         do {
             groups = try ConfigStore.load().groups.map(LaunchGroup.init)
@@ -58,6 +109,7 @@ final class PopupModel: ObservableObject {
             loadError = error.localizedDescription
         }
         if !groups.indices.contains(groupIndex) { groupIndex = 0 }
+        query = ""
         selection = nil
         footerSelection = nil
         draggingID = nil
@@ -78,7 +130,7 @@ final class PopupModel: ObservableObject {
     /// row (←/→ move between them); the undo bar replaces that row while it is shown.
     var footerRows: [[FooterStop]] {
         var rows: [[FooterStop]] = []
-        if loadError == nil && items.isEmpty { rows.append([.addApp]) }
+        if loadError == nil && !isSearching && items.isEmpty { rows.append([.addApp]) }
         rows.append(pendingUndo != nil ? [.undo] : [.groupSettings, .preferences])
         if hotkeyProblem != nil { rows.append([.hotkey]) }
         if update != nil { rows.append([.update]) }
@@ -93,17 +145,19 @@ final class PopupModel: ObservableObject {
             return
         }
         let footer = footerRows
-        let count = items.count + footer.count
+        let itemCount = rows.count
+        let count = itemCount + footer.count
         guard count > 0 else { return }
+        ignoreHover() // the list may scroll under the mouse pointer
         let current: Int? = selection ?? footerSelection.flatMap { stop in
-            footer.firstIndex { $0.contains(stop) }.map { items.count + $0 }
+            footer.firstIndex { $0.contains(stop) }.map { itemCount + $0 }
         }
         let next = current.map { $0 + delta } ?? (delta > 0 ? 0 : count - 1)
         guard (0..<count).contains(next) else { return }
-        if next < items.count {
+        if next < itemCount {
             selection = next
         } else {
-            footerSelection = footer[next - items.count].first
+            footerSelection = footer[next - itemCount].first
         }
     }
 
@@ -139,15 +193,18 @@ final class PopupModel: ObservableObject {
         }
     }
 
+    /// Opens the item on that line of the list (a search result while searching).
     func launch(_ index: Int) {
-        guard items.indices.contains(index) else { return }
-        guard let url = items[index].url else {
+        let rows = self.rows
+        guard rows.indices.contains(index) else { return }
+        let item = rows[index].item
+        guard let url = item.url else {
             NSSound.beep()
             return
         }
         onClose()
         if !NSWorkspace.shared.open(url) {
-            Dialogs.error(L("실행 실패", "Failed to launch") + ": " + items[index].name)
+            Dialogs.error(L("실행 실패", "Failed to launch") + ": " + item.name)
         }
     }
 
