@@ -9,6 +9,7 @@ struct PopupView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            searchRow
             Divider()
             content
             Divider()
@@ -26,7 +27,32 @@ struct PopupView: View {
                 updateRow(update)
             }
         }
-        .frame(width: 280)
+        .frame(width: Self.width)
+    }
+
+    /// Wide enough for four groups with their default names as tabs.
+    static let width: CGFloat = 320
+
+    /// Typing goes to this field whenever the popup is open; it only takes up room once there is
+    /// something in it.
+    private var searchRow: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            SearchField(model: model)
+            Button { model.query = "" } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(L("검색 지우기", "Clear search"))
+        }
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .frame(height: model.isSearching ? 30 : 0)
+        .opacity(model.isSearching ? 1 : 0)
+        .clipped()
+        .allowsHitTesting(model.isSearching)
     }
 
     /// Whether every group name can be read in a segmented control as wide as the popup. Asked of a
@@ -34,7 +60,7 @@ struct PopupView: View {
     private var groupTabsFit: Bool {
         let probe = NSSegmentedControl(labels: model.groups.map(\.name), trackingMode: .selectOne,
                                        target: nil, action: nil)
-        return probe.fittingSize.width <= 280 - 20
+        return probe.fittingSize.width <= Self.width - 20
     }
 
     @ViewBuilder
@@ -75,7 +101,13 @@ struct PopupView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(20)
-        } else if model.items.isEmpty {
+        } else if model.isSearching && model.rows.isEmpty {
+            Text(L("일치하는 앱이 없습니다.", "No matching apps."))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(20)
+        } else if model.rows.isEmpty {
             VStack(spacing: 10) {
                 Text(L("이 그룹에 등록된 앱이 없습니다.", "No apps in this group yet."))
                     .font(.callout)
@@ -90,16 +122,22 @@ struct PopupView: View {
             .frame(maxWidth: .infinity)
             .padding(20)
         } else {
+            let rows = model.rows
+            let searching = model.isSearching
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                             ItemRow(
-                                item: item,
+                                item: row.item,
                                 index: index,
+                                groupName: row.groupName,
+                                // Numbers, removing and reordering belong to a group's own list
+                                isSearchResult: searching,
                                 isSelected: model.selection == index,
                                 height: rowHeight,
                                 onHover: { inside in
+                                    guard Date() >= model.hoverIgnoredUntil else { return }
                                     if inside {
                                         model.selection = index
                                     } else if model.selection == index {
@@ -108,21 +146,23 @@ struct PopupView: View {
                                     }
                                 },
                                 onClick: { model.launch(index) },
-                                onDelete: { model.delete(item.id) })
-                            .id(item.id)
+                                onDelete: { model.delete(row.item.id) })
+                            .id(row.id)
                             .onDrag {
-                                model.draggingID = item.id
-                                return NSItemProvider(object: item.id.uuidString as NSString)
+                                guard !searching else { return NSItemProvider() }
+                                model.draggingID = row.item.id
+                                return NSItemProvider(object: row.item.id.uuidString as NSString)
                             }
-                            .onDrop(of: [.text], delegate: ReorderDropDelegate(targetID: item.id, model: model))
+                            .onDrop(of: [.text], delegate: ReorderDropDelegate(targetID: row.item.id, model: model))
                         }
                     }
                     .padding(.vertical, 5)
                 }
-                .frame(height: min(CGFloat(model.items.count) * rowHeight + 10, maxListHeight))
+                .frame(height: min(CGFloat(rows.count) * rowHeight + 10, maxListHeight))
                 .onChange(of: model.selection) { selection in
-                    if let selection, model.items.indices.contains(selection) {
-                        proxy.scrollTo(model.items[selection].id)
+                    let rows = model.rows
+                    if let selection, rows.indices.contains(selection) {
+                        proxy.scrollTo(rows[selection].id)
                     }
                 }
             }
@@ -248,6 +288,9 @@ private struct FooterButtonStyle: ButtonStyle {
 private struct ItemRow: View {
     let item: LaunchItem
     let index: Int
+    /// Shown for a search result from another group.
+    let groupName: String?
+    let isSearchResult: Bool
     let isSelected: Bool
     let height: CGFloat
     let onHover: (Bool) -> Void
@@ -265,7 +308,16 @@ private struct ItemRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
-            if isHovered {
+            if isSearchResult {
+                if let groupName {
+                    Text(groupName)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.tertiary))
+                        .padding(.trailing, 6)
+                        .layoutPriority(-1)
+                }
+            } else if isHovered {
                 Button(action: onDelete) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .semibold))
@@ -297,5 +349,69 @@ private struct ItemRow: View {
             onHover(inside)
         }
         .onTapGesture(perform: onClick)
+    }
+}
+
+/// The text field behind the search. A real one, so that an input method (Hangul) can compose in it.
+private struct SearchField: NSViewRepresentable {
+    @ObservedObject var model: PopupModel
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField()
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: NSFont.systemFontSize)
+        field.lineBreakMode = .byTruncatingTail
+        field.usesSingleLineMode = true
+        field.placeholderString = L("검색", "Search")
+        field.delegate = context.coordinator
+        model.searchField = field
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        // Cleared from outside (Esc, the clear button, the popup opening again)
+        if model.query.isEmpty && !field.stringValue.isEmpty {
+            (field.currentEditor() as? NSTextView)?.inputContext?.discardMarkedText()
+            field.stringValue = ""
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        let model: PopupModel
+        private var observer: NSObjectProtocol?
+
+        init(model: PopupModel) {
+            self.model = model
+            super.init()
+            // controlTextDidChange is not sent while an input method is still composing (the half-typed
+            // Hangul syllable), and the list should follow that too. The text storage reports every edit.
+            observer = NotificationCenter.default.addObserver(
+                forName: NSTextStorage.didProcessEditingNotification, object: nil, queue: .main
+            ) { [weak self] notification in
+                guard let self, let field = self.model.searchField,
+                      let editor = field.currentEditor() as? NSTextView,
+                      notification.object as AnyObject? === editor.textStorage else { return }
+                // After the edit has finished: this arrives in the middle of it
+                DispatchQueue.main.async { self.sync(from: field) }
+            }
+        }
+
+        deinit {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            sync(from: field)
+        }
+
+        private func sync(from field: NSTextField) {
+            let text = field.currentEditor()?.string ?? field.stringValue
+            if model.query != text { model.query = text }
+        }
     }
 }

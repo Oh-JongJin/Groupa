@@ -237,9 +237,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
         popover.contentViewController?.view.window?.makeKey()
+        focusSearchField()
+    }
+
+    /// Typing in the popup goes to its search field. True when the field had to be given the focus.
+    @discardableResult
+    private func focusSearchField() -> Bool {
+        guard let field = model.searchField, let window = field.window else { return false }
+        if let editor = field.currentEditor(), window.firstResponder === editor { return false }
+        return window.makeFirstResponder(field)
     }
 
     func popoverDidShow(_ notification: Notification) {
+        focusSearchField()
         guard popupKeyMonitor == nil else { return }
         popupKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
@@ -287,20 +297,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             return true
         }
 
+        // Whatever is not a shortcut below is typing, and goes to the search field
+        focusSearchField()
         guard mods.isEmpty else { return false }
+        let typing = !model.query.isEmpty
 
         switch event.keyCode {
         case 125: model.moveSelection(1); return true
         case 126: model.moveSelection(-1); return true
-        // ←/→ move between the footer's two buttons when one is highlighted, else switch groups
-        case 123: if !model.moveWithinFooterRow(-1) { model.switchGroup(-1) }; return true
-        case 124: if !model.moveWithinFooterRow(1) { model.switchGroup(1) }; return true
+        // ←/→ move between the footer's two buttons when one is highlighted, else switch groups.
+        // With text typed they move the caret in it.
+        case 123, 124:
+            if typing && model.footerSelection == nil { return false }
+            let delta = event.keyCode == 123 ? -1 : 1
+            if !model.moveWithinFooterRow(delta) { model.switchGroup(delta) }
+            return true
         case 36, 76: model.launchSelection(); return true
-        case 53: dismissPopover(); return true
+        case 53:
+            // Esc first gives the full list back, then closes
+            if typing { model.query = "" } else { dismissPopover() }
+            return true
         default: break
         }
 
-        if let chars = event.charactersIgnoringModifiers, let digit = Int(chars), (1...9).contains(digit) {
+        // 1-9 open an app directly; once something is typed, digits are part of the search
+        if !typing, let chars = event.charactersIgnoringModifiers, let digit = Int(chars), (1...9).contains(digit) {
             model.launch(digit - 1)
             return true
         }
