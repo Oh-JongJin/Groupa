@@ -20,6 +20,21 @@ struct PreferencesView: View {
         failedHotkey == prefs.hotkeyModifiers + "+" + prefs.hotkeyKey
     }
 
+    /// Why the hotkey in the box is a poor choice, if it is one. It can still be saved.
+    private var hotkeyRiskText: String? {
+        let text = Hotkey.format(modifiers: prefs.hotkeyModifiers, key: prefs.hotkeyKey)
+        switch Hotkey.risk(modifiers: prefs.hotkeyModifiers, key: prefs.hotkeyKey) {
+        case .none:
+            return nil
+        case .typing:
+            return String(format: L("이 조합(%@)은 특수 문자 입력에 쓰입니다.\n등록하면 모든 앱에서 이 입력이 막힙니다.",
+                                    "%@ types a character.\nAs a hotkey it stops doing that in every app."), text)
+        case .commonShortcut:
+            return String(format: L("이 조합(%@)은 macOS와 다른 앱에서 널리 쓰는 단축키입니다.\n등록하면 Groupa가 켜져 있는 동안 원래 기능을 쓸 수 없습니다.",
+                                    "%@ is a shortcut of macOS or of most apps.\nAs a hotkey it stops working there while Groupa runs."), text)
+        }
+    }
+
     /// "Check now", "Checking…", or, once a newer release is known, "Download vX.Y.Z".
     private var updateButtonTitle: String {
         if checkingUpdate { return L("확인 중…", "Checking…") }
@@ -105,6 +120,11 @@ struct PreferencesView: View {
                                        "This combination can't be used as a hotkey.\nClick the hotkey box and press another one."))
                                     .font(.caption)
                                     .foregroundStyle(.red)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else if let hotkeyRiskText {
+                                Label(hotkeyRiskText, systemImage: "exclamationmark.triangle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
