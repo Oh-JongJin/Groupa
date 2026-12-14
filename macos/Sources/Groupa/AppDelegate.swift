@@ -316,7 +316,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             return
         }
 
-        let editorModel = EditorModel(groupIndex: groupIndex)
+        let editorModel: EditorModel
+        do {
+            editorModel = try EditorModel(groupIndex: groupIndex)
+        } catch {
+            // Only opened again after the user chose to start over (the unreadable file is kept).
+            if offerToStartOver(after: error) { openEditor(groupIndex: 0) }
+            return
+        }
         let view = EditorView(model: editorModel) { [weak self] in self?.editorWindow?.close() }
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         window.title = L("그룹 설정", "Group Settings")
@@ -336,11 +343,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         present(window)
     }
 
-    /// F2 rename, Delete remove, Option+Up/Down reorder — only while the list (not a text field) has focus.
+    /// config.json can't be read. Says so and offers to show the file, or to put it aside and start
+    /// with a new one. True when a new one is in place.
+    private func offerToStartOver(after error: Error) -> Bool {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L("설정 파일을 읽을 수 없습니다.", "The settings file can't be read.")
+        alert.informativeText = error.localizedDescription + "\n\n"
+            + L("config.json을 직접 고치거나, 지금 파일을 따로 보관하고 새로 시작할 수 있습니다.",
+                "You can fix config.json yourself, or keep this file aside and start with a new one.")
+        alert.addButton(withTitle: L("Finder에서 보기", "Show in Finder"))
+        alert.addButton(withTitle: L("보관하고 새로 시작", "Keep Aside and Start Over"))
+        alert.addButton(withTitle: L("취소", "Cancel")).keyEquivalent = "\u{1b}" // Esc, whatever the language
+
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            NSWorkspace.shared.activateFileViewerSelecting([ConfigStore.configURL])
+            return false
+        case .alertSecondButtonReturn:
+            do {
+                try ConfigStore.setAsideBrokenConfig()
+                return true
+            } catch {
+                Dialogs.error(error.localizedDescription)
+                return false
+            }
+        default:
+            return false
+        }
+    }
+
+    /// Asks what to do with unsaved changes in the group settings. False when the user wants to keep editing
+    /// (or saving failed), so whatever was about to close the window should not.
+    private func confirmClosingEditor() -> Bool {
+        guard let window = editorWindow, let model = editorModel, model.hasUnsavedChanges else { return true }
+        present(window)
+        let alert = NSAlert()
+        alert.messageText = L("그룹 설정의 변경 내용을 저장할까요?", "Save the changes to the group settings?")
+        alert.informativeText = L("저장하지 않으면 변경 내용이 사라집니다.", "Your changes will be lost if you don't save them.")
+        alert.addButton(withTitle: L("저장", "Save"))
+        alert.addButton(withTitle: L("취소", "Cancel")).keyEquivalent = "\u{1b}" // Esc, whatever the language
+        alert.addButton(withTitle: L("저장 안 함", "Don't Save"))
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return model.save()
+        case .alertThirdButtonReturn: return true
+        default: return false
+        }
+    }
+
+    /// The close button, Cmd+W and Esc ask about unsaved changes; the Cancel button discards them as it says.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender === editorWindow ? confirmClosingEditor() : true
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        confirmClosingEditor() ? .terminateNow : .terminateCancel
+    }
+
+    /// Esc closes the window. F2 rename, Delete remove, Option+Up/Down reorder — only while the list
+    /// (not a text field) has focus.
     private func handleEditorKey(_ event: NSEvent) -> Bool {
-        guard let window = editorWindow, event.window === window, let model = editorModel,
-              !(window.firstResponder is NSText), model.selectedIndex != nil else { return false }
+        guard let window = editorWindow, event.window === window, let model = editorModel else { return false }
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if event.keyCode == 53, mods.isEmpty {
+            window.performClose(nil)
+            return true
+        }
+        guard !(window.firstResponder is NSText), model.selectedIndex != nil else { return false }
 
         switch (event.keyCode, mods) {
         case (120, []): model.renameSelected(); return true      // F2

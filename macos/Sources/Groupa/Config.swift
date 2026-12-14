@@ -19,7 +19,7 @@ struct AppEntry: Codable, Equatable {
     }
 }
 
-struct AppGroup: Codable {
+struct AppGroup: Codable, Equatable {
     var groupName: String
     var apps: [AppEntry]
 
@@ -147,6 +147,18 @@ enum ConfigStore {
 
     static func save(_ preferences: Preferences) throws {
         try write(preferences, to: preferencesURL)
+    }
+
+    /// Moves a config.json that can't be read out of the way, keeping its contents
+    /// ("config.broken-20261214-153000.json"). Returns where it went.
+    @discardableResult
+    static func setAsideBrokenConfig() throws -> URL {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let backup = directory.appendingPathComponent("config.broken-\(formatter.string(from: Date())).json")
+        try FileManager.default.moveItem(at: configURL, to: backup)
+        return backup
     }
 
     private static func write<T: Encodable>(_ value: T, to url: URL) throws {

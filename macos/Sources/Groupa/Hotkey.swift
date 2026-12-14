@@ -45,6 +45,46 @@ enum Hotkey {
         return result
     }
 
+    /// A combination that registers fine but takes a key away from typing or from shortcuts used everywhere.
+    enum Risk {
+        case none
+        /// Option (with or without Shift) and a letter, digit or Space types a character.
+        case typing
+        /// A shortcut of macOS itself or of most apps.
+        case commonShortcut
+    }
+
+    static func risk(modifiers: String, key: String) -> Risk {
+        let mods = parts(modifiers).map { $0 == "win" ? "cmd" : $0 }
+        let set = Set(mods)
+        let name = key.uppercased()
+        let isFunctionKey = name.count >= 2 && name.hasPrefix("F") && Int(name.dropFirst()) != nil
+        let isDigit = name.count == 2 && name.hasPrefix("D") && name.last!.isNumber
+
+        if isFunctionKey { return .none }
+        // ⌥G is ©, ⌥⇧G is ˝, ⌥Space a non-breaking space
+        if set == ["alt"] || set == ["alt", "shift"] { return .typing }
+
+        let common: Bool
+        switch set {
+        case ["cmd"]:
+            common = true // ⌘C, ⌘V, ⌘Q, ⌘W, ⌘Space, ⌘1…: nearly every one is taken
+        case ["cmd", "shift"]:
+            common = ["Z", "N", "T", "S", "P", "A", "G", "D3", "D4", "D5"].contains(name)
+        case ["cmd", "alt"]:
+            common = ["D", "H", "M", "V", "W", "I", "SPACE"].contains(name)
+        case ["cmd", "ctrl"]:
+            common = ["F", "Q", "D", "SPACE"].contains(name)
+        case ["ctrl"]:
+            // ⌃Space switches the input source; the letters move and delete in every text field
+            common = name == "SPACE" || isDigit
+                || ["A", "E", "K", "D", "F", "B", "N", "P", "H", "T", "O", "V", "Y"].contains(name)
+        default:
+            common = false
+        }
+        return common ? .commonShortcut : .none
+    }
+
     /// "Ctrl+Shift" + "G" -> "⌃⇧G"
     static func format(modifiers: String, key: String) -> String {
         let set = parts(modifiers)

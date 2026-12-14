@@ -7,12 +7,21 @@ final class EditorModel: ObservableObject {
         didSet { if groupIndex != oldValue { selection = nil } }
     }
     @Published var selection: UUID?
+    /// What is in config.json, to tell whether there is anything to save.
+    private var saved: [AppGroup]
 
-    init(groupIndex: Int) {
-        let config = (try? ConfigStore.load()) ?? AppConfig(groups: [AppGroup(groupName: "Groupa", apps: [])])
+    /// Throws when config.json can't be read: starting from an empty list instead would let Save
+    /// replace the user's file with it.
+    init(groupIndex: Int) throws {
+        let config = try ConfigStore.load()
         let loaded = config.groups.map(LaunchGroup.init)
         groups = loaded
+        saved = config.groups
         self.groupIndex = loaded.indices.contains(groupIndex) ? groupIndex : 0
+    }
+
+    var hasUnsavedChanges: Bool {
+        groups.map(\.appGroup) != saved
     }
 
     var items: [LaunchItem] { groups[groupIndex].items }
@@ -104,7 +113,9 @@ final class EditorModel: ObservableObject {
 
     func save() -> Bool {
         do {
-            try ConfigStore.save(AppConfig(groups: groups.map(\.appGroup)))
+            let current = groups.map(\.appGroup)
+            try ConfigStore.save(AppConfig(groups: current))
+            saved = current
             return true
         } catch {
             Dialogs.error(error.localizedDescription)
@@ -168,8 +179,9 @@ struct EditorView: View {
                     if model.save() { onClose() }
                 }
                 .keyboardShortcut(.defaultAction)
+                // Esc is handled by the app delegate: it closes like the window's close button,
+                // which asks first when there are unsaved changes.
                 Button(L("취소", "Cancel"), action: onClose)
-                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
