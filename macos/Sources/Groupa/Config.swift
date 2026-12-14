@@ -116,8 +116,12 @@ struct Preferences: Codable, Equatable {
 }
 
 enum ConfigStore {
+    /// The tests point this at a temporary folder so they never touch the real settings.
+    static var directoryOverride: URL?
+
     static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if let directoryOverride { return directoryOverride }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Groupa", isDirectory: true)
     }
 

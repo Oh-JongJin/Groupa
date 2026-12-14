@@ -49,6 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test
+        run: swift test --package-path macos
+
       - name: Build
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
