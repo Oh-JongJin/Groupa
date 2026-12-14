@@ -122,6 +122,9 @@ dotnet publish -c Release -r win-x64
 
 # macOS (Xcode)
 cd macos && ./build.sh
+
+# macOS 테스트
+cd macos && swift test
 ```
 </details>
 

@@ -5,6 +5,7 @@ let package = Package(
     name: "Groupa",
     platforms: [.macOS(.v13)],
     targets: [
-        .executableTarget(name: "Groupa", path: "Sources/Groupa")
+        .executableTarget(name: "Groupa", path: "Sources/Groupa"),
+        .testTarget(name: "GroupaTests", dependencies: ["Groupa"], path: "Tests/GroupaTests"),
     ]
 )
