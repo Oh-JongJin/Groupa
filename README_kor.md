@@ -132,5 +132,9 @@ cd macos && swift test
 ```
 </details>
 
+## 블로그
+- [작업 표시줄 퀵 런처 Groupa [1]](https://blog.naver.com/oricori/224444146830)
+- [작업 표시줄 퀵 런처 Groupa [2]](https://blog.naver.com/oricori/224514548862)
+
 ## 라이선스
 [MIT](LICENSE)
