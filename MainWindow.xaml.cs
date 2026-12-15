@@ -43,6 +43,18 @@ public class AppDisplayItem : INotifyPropertyChanged
         set { if (_numberHint != value) { _numberHint = value; OnPropertyChanged(); } }
     }
 
+    private bool _isSelected;
+    /// <summary>Highlighted from the keyboard (↑/↓, or the first search result).</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set { if (_isSelected != value) { _isSelected = value; OnPropertyChanged(); } }
+    }
+
+    /// <summary>The item's group, for an item of another group than the one on screen (shown in search results).</summary>
+    public string GroupLabel { get; init; } = "";
+    public bool HasGroupLabel => GroupLabel.Length > 0;
+
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -99,9 +111,11 @@ public partial class MainWindow : Window
         LoadConfigFast();
 
         TxtPreferences.Text = Strings.Get("Preferences");
-        EmptyText.Text = Strings.Get("EmptyGroup");
         BtnEmptyAdd.Content = Strings.Get("AddApp");
         BtnUndo.Content = Strings.Get("Undo");
+        BtnSearchClear.ToolTip = Strings.Get("SearchClear");
+        System.Windows.Automation.AutomationProperties.SetName(BtnSearchClear, Strings.Get("SearchClear"));
+        System.Windows.Automation.AutomationProperties.SetName(SearchBox, Strings.Get("Search"));
 
         // Update button: from the cached result of the last check (no network here)
         if (PreferencesHelper.Load().UpdateCheckEnabled && UpdateChecker.Available is { } update)
@@ -113,6 +127,9 @@ public partial class MainWindow : Window
         }
 
         Loaded += MainWindow_Loaded;
+        // After the first frame, not before: the first time a text box gets the focus in a process, the
+        // text input services (input methods) start up, which takes ~100 ms. The popup must not wait for it.
+        ContentRendered += (_, _) => FocusSearchBox();
         Deactivated += MainWindow_Deactivated;
         Closing += (s, e) =>
         {
@@ -215,30 +232,19 @@ public partial class MainWindow : Window
 
         _displayItems = new ObservableCollection<AppDisplayItem>();
         foreach (var app in group.Apps)
+            _displayItems.Add(CreateDisplayItem(app));
+
+        // Keep the 1-9 hints, the highlight and the search in step with removals, undo and reordering
+        _displayItems.CollectionChanged += (_, _) =>
         {
-            bool hasCustom = !string.IsNullOrWhiteSpace(app.Name);
-            var cachedName = hasCustom ? app.Name : IconExtractor.GetCachedDisplayName(app.Path);
-            var fastName = !string.IsNullOrEmpty(cachedName)
-                ? cachedName
-                : (hasCustom ? app.Name : (System.IO.Path.GetFileNameWithoutExtension(app.Path) is { Length: > 0 } fn ? fn : app.Path));
-
-            var cachedIcon = IconExtractor.GetCachedIcon(app.Path);
-
-            _displayItems.Add(new AppDisplayItem
-            {
-                Name = fastName,
-                Path = app.Path,
-                HasCustomName = hasCustom,
-                Icon = cachedIcon
-            });
-        }
-
-        // Keep the 1-9 hints in step with removals, undo and reordering
-        _displayItems.CollectionChanged += (_, _) => UpdateNumberHints();
+            UpdateNumberHints();
+            _searchIndex = null;
+            KeepSelectionOnItem(_highlightedItem);
+        };
         UpdateNumberHints();
+        _searchIndex = null;
 
-        AppList.ItemsSource = _displayItems;
-        UpdateEmptyState();
+        _selection.Clear(); // a row number means nothing in another list
         HideUndo(); // an undo only applies to the group it was made in
 
         // Update tab selection
@@ -247,6 +253,37 @@ public partial class MainWindow : Window
             foreach (var tab in _groupTabs)
                 tab.IsSelected = tab.Index == index;
         }
+
+        if (IsSearching)
+        {
+            // The search stays: it lists every group anyway, this one's matches first from now on
+            UpdateSearch(selectFirst: true);
+        }
+        else
+        {
+            AppList.ItemsSource = _displayItems;
+            UpdateEmptyState();
+            ApplySelection();
+        }
+    }
+
+    /// <summary>A row for the list, with whatever name and icon are known right now (see <see cref="LoadDetailsInBackground"/>).</summary>
+    private static AppDisplayItem CreateDisplayItem(AppEntry app, string groupLabel = "")
+    {
+        bool hasCustom = !string.IsNullOrWhiteSpace(app.Name);
+        var cachedName = hasCustom ? app.Name : IconExtractor.GetCachedDisplayName(app.Path);
+        var fastName = !string.IsNullOrEmpty(cachedName)
+            ? cachedName
+            : (hasCustom ? app.Name : (System.IO.Path.GetFileNameWithoutExtension(app.Path) is { Length: > 0 } fn ? fn : app.Path));
+
+        return new AppDisplayItem
+        {
+            Name = fastName,
+            Path = app.Path,
+            HasCustomName = hasCustom,
+            Icon = IconExtractor.GetCachedIcon(app.Path),
+            GroupLabel = groupLabel,
+        };
     }
 
     private void GroupTab_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -261,7 +298,12 @@ public partial class MainWindow : Window
     private void StartBackgroundDetailsLoading()
     {
         if (_displayItems == null) return;
-        var itemsSnapshot = _displayItems.ToList();
+        LoadDetailsInBackground(_displayItems.ToList());
+    }
+
+    private void LoadDetailsInBackground(List<AppDisplayItem> itemsSnapshot)
+    {
+        if (itemsSnapshot.Count == 0) return;
         Task.Run(() =>
         {
             foreach (var item in itemsSnapshot)
@@ -274,7 +316,11 @@ public partial class MainWindow : Window
                         var realName = IconExtractor.GetDisplayName(item.Path);
                         if (!string.IsNullOrWhiteSpace(realName) && realName != item.Name)
                         {
-                            Dispatcher.BeginInvoke(() => item.Name = realName);
+                            Dispatcher.BeginInvoke(() =>
+                            {
+                                item.Name = realName;
+                                RefreshSearchSoon(); // the search goes by the name on screen
+                            });
                         }
                     }
 
@@ -387,6 +433,7 @@ public partial class MainWindow : Window
 
     public void SafeClose()
     {
+
         if (_isClosing) return;
         _isClosing = true;
 
@@ -413,6 +460,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Deactivated(object? sender, EventArgs e)
     {
+
         if (!_closingByTaskbarToggle && WindowPositioner.IsCursorOverTaskbar())
         {
             DeactivatedOnTaskbar = true;
@@ -471,8 +519,11 @@ public partial class MainWindow : Window
 
     private void UpdateEmptyState()
     {
-        bool empty = _displayItems == null || _displayItems.Count == 0;
-        EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        // An empty group offers to add an app; a search without matches only says so
+        bool searching = IsSearching;
+        EmptyState.Visibility = ShownItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Text = Strings.Get(searching ? "SearchNoMatch" : "EmptyGroup");
+        BtnEmptyAdd.Visibility = searching ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void EmptyAdd_Click(object sender, RoutedEventArgs e)
@@ -498,6 +549,7 @@ public partial class MainWindow : Window
     private void DeleteItem(AppDisplayItem item)
     {
         if (_displayItems == null || _config == null) return;
+        if (IsSearching) return; // removing belongs to a group's own list (the ✕ is hidden in results)
         if (_selectedGroupIndex < 0 || _selectedGroupIndex >= _config.Groups.Count) return;
 
         try
@@ -540,6 +592,11 @@ public partial class MainWindow : Window
         _undoTimer?.Stop();
         _pendingUndo = null;
         UndoBar.Visibility = Visibility.Collapsed;
+        if (_selection.Footer == FooterStop.Undo) // the bar is gone
+        {
+            _selection.Clear();
+            ApplySelection();
+        }
     }
 
     private void Undo_Click(object sender, RoutedEventArgs e) => UndoDelete();
@@ -549,6 +606,7 @@ public partial class MainWindow : Window
         var undo = _pendingUndo;
         HideUndo();
         if (undo == null || _displayItems == null || _config == null) return;
+        ClearSearch(); // back to the group's own list, where the item returns
         if (undo.GroupIndex != _selectedGroupIndex || undo.GroupIndex >= _config.Groups.Count) return;
 
         try
@@ -574,10 +632,11 @@ public partial class MainWindow : Window
         SizeToContent = SizeToContent.Width;
     }
 
-    // === Keyboard navigation ===
-    // ↑/↓ move between apps and the buttons below them, Enter launches (or presses the focused button),
-    // 1–9 launch directly, ←/→ or Ctrl+(Shift+)Tab switch groups (←/→ on the footer: between its buttons),
-    // Ctrl+Z undoes a quick delete, Esc closes.
+    // === Keyboard ===
+    // Typing searches (see "Search" below). ↑/↓ move the highlight between apps and the buttons below them,
+    // Enter launches (or presses the highlighted button), 1–9 launch directly while nothing is typed,
+    // ←/→ or Ctrl+(Shift+)Tab switch groups (←/→ on the footer: between its buttons; with text typed: the
+    // caret), Ctrl+Z undoes a quick delete, Esc clears the search and then closes.
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
@@ -594,45 +653,61 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (key == Key.Tab && mods.HasFlag(ModifierKeys.Control))
+        if (key == Key.Tab)
         {
-            SwitchGroup(mods.HasFlag(ModifierKeys.Shift) ? -1 : +1);
+            // Ctrl+(Shift+)Tab switches groups. Plain Tab does nothing: the focus stays in the search box
+            if (mods.HasFlag(ModifierKeys.Control))
+                SwitchGroup(mods.HasFlag(ModifierKeys.Shift) ? -1 : +1);
             e.Handled = true;
             return;
         }
 
+        // Whatever is not a shortcut below is typing, and goes to the search box
+        FocusSearchBox();
         if (mods != ModifierKeys.None) return;
 
+        bool searching = IsSearching;
         switch (key)
         {
             case Key.Down:
-                MoveFocus(+1);
-                e.Handled = true;
-                return;
             case Key.Up:
-                MoveFocus(-1);
+                if (_selection.Move(key == Key.Down ? +1 : -1, ShownItems.Count, FooterRows()))
+                    ApplySelection();
                 e.Handled = true;
                 return;
             case Key.Left:
             case Key.Right:
+                // With text typed ←/→ move the caret in it, unless a footer button is highlighted
+                if (searching && _selection.Footer == null) return;
                 // On the footer row ←/→ only move between its two buttons (nothing past either end);
                 // everywhere else they switch groups
-                if (BtnSettings.IsKeyboardFocused || BtnPreferences.IsKeyboardFocused)
-                    (key == Key.Left ? BtnSettings : BtnPreferences).Focus();
+                int delta = key == Key.Left ? -1 : +1;
+                if (_selection.MoveWithinFooterRow(delta))
+                    ApplySelection();
                 else
-                    SwitchGroup(key == Key.Left ? -1 : +1);
+                    SwitchGroup(delta);
                 e.Handled = true;
                 return;
             case Key.Enter:
-                var focused = FocusedItemIndex();
-                if (focused >= 0 && _displayItems != null)
+                ActivateSelection();
+                e.Handled = true;
+                return;
+            case Key.Escape:
+                // Esc first gives the full list back, then closes (OnKeyDown)
+                if (SearchBox.Text.Length > 0)
                 {
-                    LaunchItem(_displayItems[focused]);
+                    ClearSearch();
                     e.Handled = true;
                 }
                 return;
+            case Key.Space:
+                // A search does not start with a space: nothing on screen would show that one was typed
+                if (!searching) e.Handled = true;
+                return;
         }
 
+        // 1-9 open an app directly; once something is typed, digits are part of the search
+        if (searching) return;
         int number = key switch
         {
             >= Key.D1 and <= Key.D9 => key - Key.D1,
@@ -646,7 +721,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Number the first nine items, matching the 1-9 keys (see OnKeyDown).</summary>
+    /// <summary>Number the first nine items, matching the 1-9 keys (see OnPreviewKeyDown).</summary>
     private void UpdateNumberHints()
     {
         if (_displayItems == null) return;
@@ -654,84 +729,79 @@ public partial class MainWindow : Window
             _displayItems[i].NumberHint = i < 9 ? (i + 1).ToString() : "";
     }
 
-    private int FocusedItemIndex()
-    {
-        if (_displayItems == null) return -1;
-        if (Keyboard.FocusedElement is FrameworkElement fe && fe.DataContext is AppDisplayItem item)
-            return _displayItems.IndexOf(item);
-        return -1;
-    }
+    // === Highlight ===
+    // What ↑/↓ selected. The keyboard focus is not used for this: it stays in the search box.
 
-    /// <summary>
-    /// The rows ↑/↓ step through, top to bottom: each app (by index), then the buttons below them. The
-    /// footer's two buttons share one row (←/→ move between them). The undo bar covers the footer while it
-    /// is shown, so its button stands in for that row.
-    /// </summary>
-    private List<object> FocusRows()
-    {
-        var rows = new List<object>();
-        if (_displayItems != null)
-            for (int i = 0; i < _displayItems.Count; i++)
-                rows.Add(i);
-        if (BtnEmptyAdd.IsVisible)
-            rows.Add(BtnEmptyAdd);
-        if (UndoBar.IsVisible)
-            rows.Add(BtnUndo);
-        else
-            rows.Add(new[] { BtnSettings, BtnPreferences });
-        if (BtnUpdate.IsVisible)
-            rows.Add(BtnUpdate);
-        return rows;
-    }
+    private readonly PopupSelection _selection = new();
+    private AppDisplayItem? _highlightedItem;
+    private Button? _highlightedButton;
 
-    /// <summary>↑/↓: the row above or below. Stops at the first and last rows instead of wrapping.</summary>
-    private void MoveFocus(int delta)
+    /// <summary>The rows on screen: the group's apps, or the results while searching.</summary>
+    private IList<AppDisplayItem> ShownItems =>
+        _searchResults ?? (IList<AppDisplayItem>?)_displayItems ?? Array.Empty<AppDisplayItem>();
+
+    private List<FooterStop[]> FooterRows() => PopupSelection.FooterRows(
+        addApp: BtnEmptyAdd.IsVisible, undo: UndoBar.IsVisible, update: BtnUpdate.IsVisible);
+
+    private Button? ButtonFor(FooterStop? stop) => stop switch
     {
-        // ↓ on 그룹 설정 goes across to 환경 설정 first; the row below comes after that
-        if (delta > 0 && BtnSettings.IsKeyboardFocused)
+        FooterStop.AddApp => BtnEmptyAdd,
+        FooterStop.Undo => BtnUndo,
+        FooterStop.GroupSettings => BtnSettings,
+        FooterStop.Preferences => BtnPreferences,
+        FooterStop.Update => BtnUpdate,
+        _ => null,
+    };
+
+    /// <summary>Show <see cref="_selection"/> on screen (after dropping one that is no longer there).</summary>
+    private void ApplySelection(bool scrollIntoView = true)
+    {
+        var items = ShownItems;
+        if (_selection.Item is int stale && (stale < 0 || stale >= items.Count))
+            _selection.Clear();
+        if (_selection.Footer is FooterStop stop && !FooterRows().Any(row => row.Contains(stop)))
+            _selection.Clear();
+
+        var item = _selection.Item is int index ? items[index] : null;
+        if (!ReferenceEquals(item, _highlightedItem))
         {
-            BtnPreferences.Focus();
+            if (_highlightedItem != null) _highlightedItem.IsSelected = false;
+            _highlightedItem = item;
+            if (item != null) item.IsSelected = true;
+        }
+
+        var button = ButtonFor(_selection.Footer);
+        if (!ReferenceEquals(button, _highlightedButton))
+        {
+            if (_highlightedButton != null) KeyboardSelection.SetIsSelected(_highlightedButton, false);
+            _highlightedButton = button;
+            if (button != null) KeyboardSelection.SetIsSelected(button, true);
+        }
+
+        if (item != null && scrollIntoView) AppList.ScrollIntoView(item);
+    }
+
+    /// <summary>After the rows changed (removed, restored, reordered): the highlight stays on the same app.</summary>
+    private void KeepSelectionOnItem(AppDisplayItem? item)
+    {
+        if (_selection.Item == null) return;
+        int index = item != null ? ShownItems.IndexOf(item) : -1;
+        if (index >= 0) _selection.SelectItem(index);
+        else _selection.Clear();
+        ApplySelection(scrollIntoView: false);
+    }
+
+    /// <summary>Enter: launch the highlighted app, or press the highlighted button.</summary>
+    private void ActivateSelection()
+    {
+        var items = ShownItems;
+        if (_selection.Item is int index && index >= 0 && index < items.Count)
+        {
+            LaunchItem(items[index]);
             return;
         }
-
-        var rows = FocusRows();
-        if (rows.Count == 0) return;
-
-        int current = FocusedItemIndex(); // apps come first, so an app's index is its row index
-        if (current < 0)
-            current = rows.FindIndex(r => r switch
-            {
-                Button b => b.IsKeyboardFocused,
-                Button[] row => row.Any(b => b.IsKeyboardFocused),
-                _ => false,
-            });
-        int next = current < 0 ? (delta > 0 ? 0 : rows.Count - 1) : current + delta;
-        if (next < 0 || next >= rows.Count) return;
-
-        switch (rows[next])
-        {
-            case int index: FocusItem(index); break;
-            case Button button: button.Focus(); break;
-            case Button[] row: row[0].Focus(); break;
-        }
-    }
-
-    private void FocusItem(int index)
-    {
-        if (_displayItems == null || index < 0 || index >= _displayItems.Count) return;
-
-        AppList.ScrollIntoView(_displayItems[index]);
-        var container = AppList.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem;
-        if (container == null)
-        {
-            AppList.UpdateLayout();
-            container = AppList.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem;
-        }
-        if (container == null) return;
-
-        // The first Button in the item template is the launch button (the ✕ button comes after it)
-        var button = FindDescendant<Button>(container);
-        button?.Focus();
+        ButtonFor(_selection.Footer)?.RaiseEvent(
+            new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
     }
 
     private void SwitchGroup(int delta)
@@ -742,20 +812,174 @@ public partial class MainWindow : Window
         LoadGroup((_selectedGroupIndex + delta + count) % count);
         StartBackgroundDetailsLoading();
 
-        // Keep keyboard flow going: focus the first app of the new group once it's laid out
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => FocusItem(0));
+        // Keep keyboard flow going: highlight the first app of the new group. (While searching the first
+        // result is highlighted already.)
+        if (!IsSearching && ShownItems.Count > 0)
+        {
+            _selection.SelectItem(0);
+            ApplySelection();
+        }
     }
 
-    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    // === Search ===
+    // Whatever is typed while the popup is open goes to SearchBox. Not empty: the list shows the matches
+    // from every group (PopupSearch), the first one highlighted and ready for Enter.
+
+    private const double SearchRowHeight = 30;
+    /// <summary>Room for about six results, also in a popup whose own list is shorter than that.</summary>
+    private const double MinSearchListHeight = 240;
+
+    /// <summary>The rows on screen while searching; null otherwise.</summary>
+    private List<AppDisplayItem>? _searchResults;
+    /// <summary>Every group's rows, to search in. The current group's are the ones already on screen.</summary>
+    private List<List<AppDisplayItem>>? _searchIndex;
+    private double _heightBeforeSearch;
+    private bool _searchRefreshQueued;
+
+    private bool IsSearching => _searchResults != null;
+
+    private void FocusSearchBox()
     {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        if (!SearchBox.IsKeyboardFocused) SearchBox.Focus();
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateSearch(selectFirst: true);
+
+    private void SearchClear_Click(object sender, RoutedEventArgs e)
+    {
+        ClearSearch();
+        FocusSearchBox();
+    }
+
+    private void ClearSearch()
+    {
+        if (SearchBox.Text.Length > 0)
         {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T found) return found;
-            var deeper = FindDescendant<T>(child);
-            if (deeper != null) return deeper;
+            // A syllable still being composed by an input method is not text yet, and clearing the box
+            // under it can leave it behind. Taking the focus away first makes the input method finish.
+            bool focused = SearchBox.IsKeyboardFocused;
+            if (focused) Keyboard.ClearFocus();
+            SearchBox.Clear();
+            if (focused) SearchBox.Focus();
         }
-        return null;
+        UpdateSearch(selectFirst: true);
+    }
+
+    private List<List<AppDisplayItem>> SearchIndex()
+    {
+        if (_searchIndex != null) return _searchIndex;
+
+        var index = new List<List<AppDisplayItem>>();
+        var created = new List<AppDisplayItem>();
+        if (_config != null)
+        {
+            for (int g = 0; g < _config.Groups.Count; g++)
+            {
+                if (g == _selectedGroupIndex && _displayItems != null)
+                {
+                    index.Add(_displayItems.ToList());
+                    continue;
+                }
+                var group = _config.Groups[g];
+                var items = group.Apps.Select(app => CreateDisplayItem(app, group.GroupName)).ToList();
+                index.Add(items);
+                created.AddRange(items);
+            }
+        }
+        _searchIndex = index;
+        LoadDetailsInBackground(created);
+        return index;
+    }
+
+    /// <param name="selectFirst">
+    /// The text changed: highlight the best match. False when only the rows may have changed (a name was
+    /// resolved in the background): the highlight stays where it is.
+    /// </param>
+    private void UpdateSearch(bool selectFirst)
+    {
+        if (_isClosing) return;
+
+        var query = SearchBox.Text;
+        if (!PopupSearch.IsSearching(query))
+        {
+            if (IsSearching) LeaveSearch();
+            return;
+        }
+
+        var keep = selectFirst ? null : _highlightedItem;
+        bool wasItemSelected = _selection.Item != null;
+        bool entering = !IsSearching;
+
+        var results = PopupSearch.Find(SearchIndex(), _selectedGroupIndex, query, item => item.Name, item => item.Path);
+        if (entering) EnterSearch();
+        _searchResults = results;
+        AppList.ItemsSource = results;
+        UpdateEmptyState();
+
+        if (selectFirst || wasItemSelected)
+        {
+            int index = keep != null ? results.IndexOf(keep) : -1;
+            if (index < 0 && results.Count > 0) index = 0;
+            if (index >= 0) _selection.SelectItem(index);
+            else _selection.Clear();
+        }
+        ApplySelection();
+
+        // Rows moved under a resting mouse pointer: only the highlighted row should look selected
+        HoverHelper.SetSuppress(this, true);
+    }
+
+    /// <summary>
+    /// The row for the text takes its room from the list. A short popup grows instead (upwards: its bottom
+    /// edge stays put), so that a handful of results fit. The width stays as it is: the results change
+    /// with every key, and the popup should not.
+    /// </summary>
+    private void EnterSearch()
+    {
+        _heightBeforeSearch = ActualHeight;
+        AppList.MaxHeight = Math.Max(AppList.ActualHeight - SearchRowHeight, MinSearchListHeight);
+        SearchRow.Height = SearchRowHeight;
+        AppList.Tag = "search"; // the row template hides the number and ✕, and shows the group name
+
+        if (_initialHeightLocked)
+        {
+            Width = ActualWidth;
+            MinHeight = _heightBeforeSearch;
+            SizeToContent = SizeToContent.Height;
+        }
+    }
+
+    private void LeaveSearch()
+    {
+        _searchResults = null;
+        SearchRow.Height = 0;
+        AppList.Tag = null;
+        AppList.ClearValue(MaxHeightProperty);
+        AppList.ItemsSource = _displayItems;
+
+        if (_initialHeightLocked)
+        {
+            SizeToContent = SizeToContent.Manual;
+            ClearValue(MinHeightProperty);
+            Height = _heightBeforeSearch;
+            SizeToContent = SizeToContent.Width;
+        }
+
+        UpdateEmptyState();
+        _selection.Clear();
+        ApplySelection();
+    }
+
+    /// <summary>A name on screen changed (resolved in the background): the results may differ now.</summary>
+    private void RefreshSearchSoon()
+    {
+        if (!IsSearching || _searchRefreshQueued) return;
+        _searchRefreshQueued = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+        {
+            _searchRefreshQueued = false;
+            if (IsSearching) UpdateSearch(selectFirst: false);
+        });
     }
 
     // === Drag & Drop Reorder ===
@@ -779,6 +1003,7 @@ public partial class MainWindow : Window
     {
         if (e.LeftButton != MouseButtonState.Pressed || _draggedItem == null)
             return;
+        if (IsSearching) return; // reordering belongs to a group's own list
 
         var pos = e.GetPosition(null);
         var diff = _dragStartPoint - pos;

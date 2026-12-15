@@ -59,7 +59,7 @@ Release files are built only by GitHub Actions ([release.yml](.github/workflows/
 | `↑` `↓` / `Enter` | Move / launch |
 | `←` `→` | Switch group |
 | `Ctrl+Z` | Bring back the item you just removed |
-| Type (macOS) | Find apps by name in every group. `Enter` launches the top result, `Esc` clears the search |
+| Type | Find apps by name in every group. `Enter` launches the top result, `Esc` clears the search |
 
 ## Updates
 When a new version is out, an update button appears at the bottom of the popup. You can also check right away with **Check now** in Preferences.

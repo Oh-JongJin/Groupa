@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:JumpListLauncher"
+        xmlns:h="clr-namespace:JumpListLauncher.Helpers"
         mc:Ignorable="d"
         WindowStyle="None"
         Background="#012C2C2C"
@@ -26,12 +27,13 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>  <!-- Row 0: Tab bar -->
                 <RowDefinition Height="Auto"/>  <!-- Row 1: Header text -->
-                <RowDefinition Height="Auto"/>  <!-- Row 2: Separator -->
-                <RowDefinition Height="*"/>     <!-- Row 3: App list (fills remaining) -->
-                <RowDefinition Height="Auto"/>  <!-- Row 4: Separator -->
-                <RowDefinition Height="Auto"/>  <!-- Row 5: Footer buttons -->
-                <RowDefinition Height="Auto"/>  <!-- Row 6: Separator (update available) -->
-                <RowDefinition Height="Auto"/>  <!-- Row 7: Update button (update available) -->
+                <RowDefinition Height="Auto"/>  <!-- Row 2: Search (takes up room only while searching) -->
+                <RowDefinition Height="Auto"/>  <!-- Row 3: Separator -->
+                <RowDefinition Height="*"/>     <!-- Row 4: App list (fills remaining) -->
+                <RowDefinition Height="Auto"/>  <!-- Row 5: Separator -->
+                <RowDefinition Height="Auto"/>  <!-- Row 6: Footer buttons -->
+                <RowDefinition Height="Auto"/>  <!-- Row 7: Separator (update available) -->
+                <RowDefinition Height="Auto"/>  <!-- Row 8: Update button (update available) -->
             </Grid.RowDefinitions>
 
             <!-- Group Tab Bar (hidden when only 1 group) -->
@@ -64,9 +66,51 @@
             </ItemsControl>
 
             <TextBlock x:Name="HeaderText" Grid.Row="1" Style="{DynamicResource HeaderText}" />
-            <Rectangle Grid.Row="2" Style="{DynamicResource MenuSeparator}" />
 
-            <Grid Grid.Row="3">
+            <!-- Search. Typing anywhere in the popup goes to this box: it holds the keyboard focus the whole
+                 time, so that an input method (Hangul) can compose in it. ↑/↓ move a highlight instead of
+                 the focus (PopupSelection). The row only takes up room once something is typed. -->
+            <Grid x:Name="SearchRow" Grid.Row="2" Height="0" Margin="12,0,8,0" ClipToBounds="True">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                           VerticalAlignment="Center" Margin="4,1,8,0"
+                           Foreground="{DynamicResource HeaderForeground}"/>
+                <TextBox x:Name="SearchBox" Grid.Column="1"
+                         Background="Transparent" BorderThickness="0" Padding="0"
+                         VerticalContentAlignment="Center"
+                         FontFamily="Segoe UI" FontSize="14"
+                         Foreground="{DynamicResource ItemForeground}"
+                         CaretBrush="{DynamicResource ItemForeground}"
+                         MaxLength="100" IsUndoEnabled="False" ContextMenu="{x:Null}"
+                         TextChanged="SearchBox_TextChanged"/>
+                <Button x:Name="BtnSearchClear" Grid.Column="2" Width="24" Height="24"
+                        Focusable="False" Cursor="Hand" Click="SearchClear_Click"
+                        Foreground="{DynamicResource HeaderForeground}"
+                        ToolTipService.Placement="Top" ToolTipService.VerticalOffset="-2"
+                        ToolTipService.InitialShowDelay="400">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Fill" CornerRadius="4" Background="Transparent">
+                                <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Fill" Property="Background" Value="{DynamicResource ItemHoverBackground}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Grid>
+
+            <Rectangle Grid.Row="3" Style="{DynamicResource MenuSeparator}" />
+
+            <Grid Grid.Row="4">
                 <ListBox x:Name="AppList"
                          Background="Transparent" BorderThickness="0"
                          Focusable="False"
@@ -84,7 +128,6 @@
                             <Setter Property="BorderThickness" Value="0"/>
                             <Setter Property="Padding" Value="0"/>
                             <Setter Property="Margin" Value="0"/>
-                            <!-- Keyboard focus goes to the item button itself (arrow-key navigation) -->
                             <Setter Property="Focusable" Value="False"/>
                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                             <Setter Property="Template">
@@ -99,10 +142,14 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid>
-                                <Button Style="{DynamicResource MenuItemButton}"
+                                <!-- Not focusable: the keyboard focus stays in the search box -->
+                                <Button x:Name="ItemButton"
+                                        Style="{DynamicResource MenuItemButton}"
                                         Content="{Binding Name}"
                                         Tag="{Binding Icon}"
                                         Click="AppItem_Click"
+                                        Focusable="False"
+                                        h:KeyboardSelection.IsSelected="{Binding IsSelected}"
                                         HorizontalContentAlignment="Left"/>
                                 <!-- 1-9: the number key that launches this item. The delete button takes its
                                      place on hover (same as macOS). -->
@@ -115,6 +162,18 @@
                                            TextAlignment="Center"
                                            FontSize="12"
                                            IsHitTestVisible="False"
+                                           Foreground="{DynamicResource ItemHintForeground}"/>
+                                <!-- Search result from another group: the name of that group -->
+                                <TextBlock x:Name="GroupLabel"
+                                           Text="{Binding GroupLabel}"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,12,0"
+                                           MaxWidth="84"
+                                           TextTrimming="CharacterEllipsis"
+                                           FontFamily="Segoe UI" FontSize="12"
+                                           IsHitTestVisible="False"
+                                           Visibility="Collapsed"
                                            Foreground="{DynamicResource ItemHintForeground}"/>
                                 <Button x:Name="DeleteBtn"
                                         Content="✕"
@@ -157,6 +216,17 @@
                                     </EventTrigger>
                                 </Grid.Triggers>
                             </Grid>
+                            <DataTemplate.Triggers>
+                                <!-- Search results: numbers, removing and reordering belong to a group's own list -->
+                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="search">
+                                    <Setter TargetName="NumberHint" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="DeleteBtn" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="GroupLabel" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasGroupLabel}" Value="True">
+                                    <Setter TargetName="ItemButton" Property="Padding" Value="12,8,104,8"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -178,17 +248,17 @@
                                FontFamily="Segoe UI" FontSize="13"
                                Foreground="{DynamicResource HeaderForeground}"
                                TextAlignment="Center" TextWrapping="Wrap"/>
-                    <Button x:Name="BtnEmptyAdd" Style="{DynamicResource FooterButton}"
+                    <Button x:Name="BtnEmptyAdd" Style="{DynamicResource FooterButton}" Focusable="False"
                             HorizontalAlignment="Center" Margin="0,8,0,0"
                             Click="EmptyAdd_Click"/>
                 </StackPanel>
             </Grid>
 
-            <Rectangle Grid.Row="4" Style="{DynamicResource MenuSeparator}" />
+            <Rectangle Grid.Row="5" Style="{DynamicResource MenuSeparator}" />
 
             <!-- Footer: one row. No Close button: Esc, clicking outside or the taskbar button close the popup. -->
-            <UniformGrid Grid.Row="5" Rows="1" Columns="2">
-                <Button x:Name="BtnSettings" Style="{DynamicResource FooterButton}" Click="Settings_Click"
+            <UniformGrid Grid.Row="6" Rows="1" Columns="2">
+                <Button x:Name="BtnSettings" Style="{DynamicResource FooterButton}" Click="Settings_Click" Focusable="False"
                         HorizontalContentAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
@@ -196,7 +266,7 @@
                         <TextBlock x:Name="TxtSettings" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="BtnPreferences" Style="{DynamicResource FooterButton}" Click="Preferences_Click"
+                <Button x:Name="BtnPreferences" Style="{DynamicResource FooterButton}" Click="Preferences_Click" Focusable="False"
                         HorizontalContentAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
@@ -208,9 +278,9 @@
 
             <!-- Shown only when a newer release is known (UpdateChecker). One click downloads it, swaps the
                  exe and restarts; the tooltip says so, and opens above the button, clear of the cursor. -->
-            <Rectangle x:Name="UpdateSeparator" Grid.Row="6" Style="{DynamicResource MenuSeparator}"
+            <Rectangle x:Name="UpdateSeparator" Grid.Row="7" Style="{DynamicResource MenuSeparator}"
                        Visibility="Collapsed"/>
-            <Button x:Name="BtnUpdate" Grid.Row="7" Style="{DynamicResource FooterButton}" Click="Update_Click"
+            <Button x:Name="BtnUpdate" Grid.Row="8" Style="{DynamicResource FooterButton}" Click="Update_Click" Focusable="False"
                     HorizontalContentAlignment="Center" Visibility="Collapsed"
                     Foreground="{DynamicResource EditorAccent}"
                     ToolTipService.Placement="Top" ToolTipService.VerticalOffset="-2"
@@ -223,7 +293,7 @@
             </Button>
 
             <!-- Undo bar after quick-delete (✕). Overlays the footer so the app list layout never shifts. -->
-            <Border x:Name="UndoBar" Grid.Row="4" Grid.RowSpan="2"
+            <Border x:Name="UndoBar" Grid.Row="5" Grid.RowSpan="2"
                     VerticalAlignment="Bottom" Margin="8,0,8,0"
                     CornerRadius="6" Padding="12,2,2,2"
                     Background="{DynamicResource EditorButtonBg}"
@@ -231,7 +301,7 @@
                     Visibility="Collapsed">
                 <DockPanel>
                     <Button x:Name="BtnUndo" DockPanel.Dock="Right"
-                            Style="{DynamicResource FooterButton}" FontWeight="SemiBold"
+                            Style="{DynamicResource FooterButton}" FontWeight="SemiBold" Focusable="False"
                             Click="Undo_Click"/>
                     <TextBlock x:Name="UndoText" VerticalAlignment="Center"
                                FontFamily="Segoe UI" FontSize="13"

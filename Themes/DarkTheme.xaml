@@ -35,20 +35,22 @@
     <SolidColorBrush x:Key="EditorAccentForeground" Color="#000000" />
 
     <Style x:Key="MenuItemButton" TargetType="Button">
+        <!-- Right padding keeps the name clear of what is laid over it: the number hint or delete button
+             (a search result from another group makes more room, for the group name) -->
+        <Setter Property="Padding" Value="12,8,40,8" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource ItemForeground}" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="14" />
-        <!-- Keyboard focus is shown by FocusFill below instead of the classic dotted rectangle -->
+        <!-- The row or button highlighted from the keyboard (KeyboardSelection.IsSelected) is shown by FocusFill below -->
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
                     <Border x:Name="FocusFill" CornerRadius="4" Background="{StaticResource ItemFocusBackground}" Visibility="Collapsed" />
-                    <!-- Right padding keeps the name clear of the number hint / delete button laid over it -->
-                    <Border x:Name="ItemBorder" CornerRadius="4" Padding="12,8,40,8">
+                    <Border x:Name="ItemBorder" CornerRadius="4" Padding="{TemplateBinding Padding}">
                         <Border.Background>
                             <SolidColorBrush Color="{StaticResource TransparentColor}" />
                         </Border.Background>
@@ -61,7 +63,7 @@
                     </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Trigger Property="h:KeyboardSelection.IsSelected" Value="True">
                             <Setter TargetName="FocusFill" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <!-- Hover only while the mouse is over and the user isn't navigating with the keyboard -->
@@ -109,7 +111,7 @@
         <Setter Property="Foreground" Value="{StaticResource FooterItemForeground}" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13" />
-        <!-- Keyboard focus is shown by FocusFill below instead of the classic dotted rectangle -->
+        <!-- The row or button highlighted from the keyboard (KeyboardSelection.IsSelected) is shown by FocusFill below -->
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -124,7 +126,7 @@
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Trigger Property="h:KeyboardSelection.IsSelected" Value="True">
                             <Setter TargetName="FocusFill" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <EventTrigger RoutedEvent="MouseEnter">
