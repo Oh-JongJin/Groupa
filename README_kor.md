@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/macOS-13%2B-000000?logo=apple" alt="macOS 13+" />
   <img src="https://img.shields.io/github/license/Oh-JongJin/Groupa" alt="License" />
+  <a href="https://blog.naver.com/PostList.naver?blogId=oricori&amp;from=postList&amp;categoryNo=4"><img src="https://img.shields.io/badge/블로그-03C75A?logo=naver&amp;logoColor=white" alt="블로그" /></a>
 </p>
 
 ![Groupa](docs/howtouse.gif)
