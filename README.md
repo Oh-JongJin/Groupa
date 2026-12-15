@@ -38,7 +38,7 @@
 
 ### macOS (13 or later)
 1. Download `Groupa_vX.Y.Z_macOS.zip` from [Releases](https://github.com/Oh-JongJin/Groupa/releases/latest) and unzip it
-2. Move `Groupa.app` to the Applications folder
+2. Open `Groupa.app` and click **Install** when it asks to install into the Applications folder (or move it there yourself)
 3. Click the Groupa icon in the menu bar
 
 ### Code signing
@@ -64,7 +64,7 @@ Release files are built only by GitHub Actions ([release.yml](.github/workflows/
 ## Updates
 When a new version is out, an update button appears at the bottom of the popup. You can also check right away with **Check now** in Preferences.
 - **Windows**: the button downloads the new version, replaces this one and restarts. Your settings and taskbar pin stay.
-- **macOS**: the button opens the release page; replace the app with the downloaded `Groupa.app`.
+- **macOS**: the button opens the release page. Open the downloaded `Groupa.app` and it asks to replace the Groupa you have with the new version.
 
 ## Privacy
 Groupa collects no user information. It goes online only to check for and download updates, and only to GitHub (you can turn this off in Preferences). Your settings and app list stay on your computer.
