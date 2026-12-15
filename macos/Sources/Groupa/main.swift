@@ -20,14 +20,15 @@ if CommandLine.arguments.contains("--dump") {
     }
 }
 
-// Single instance (only meaningful when running from the .app bundle).
-if let bundleID = Bundle.main.bundleIdentifier,
-   NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).count > 1 {
+// One Groupa at a time, and a newer copy takes over from an older one (see Installer).
+let launchPlan = Installer.launchPlan()
+if launchPlan == .quit {
     exit(0)
 }
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
+delegate.launchPlan = launchPlan
 app.delegate = delegate
 app.setActivationPolicy(.accessory) // menu bar only, no Dock icon
 app.run()

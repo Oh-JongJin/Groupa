@@ -3,7 +3,7 @@ import Foundation
 /// Looks for a newer release on GitHub about once a day and remembers the answer.
 ///
 /// Unlike the Windows app, macOS only announces the new version (a row in the popup that opens the
-/// release page). Replacing an unsigned, un-notarized app bundle in place is left to the user.
+/// release page). The user downloads and opens it, and that copy replaces this one (see Installer).
 /// All members are used from the main thread; the network callback hops back to it.
 final class UpdateChecker {
     static let shared = UpdateChecker()

@@ -22,10 +22,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var updateTimer: Timer?
     /// The hotkey is enabled but could not be registered.
     private var hotkeyFailed = false
+    /// What main.swift found about other copies of Groupa; carried out before anything is set up.
+    var launchPlan = Installer.Plan.run
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
 
+        if launchPlan == .run {
+            start()
+            return
+        }
+        // May ask (in the user's language and theme) and may exit: before the menu bar icon and the hotkey.
+        // Once launching is over, so the question is asked in the same state as every other window of
+        // the app (and the state it was tested in).
+        DispatchQueue.main.async { [self] in
+            applyAppearance()
+            Installer.carryOut(launchPlan)
+            start()
+        }
+    }
+
+    private func start() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: "square.grid.2x2.fill", accessibilityDescription: "Groupa")
@@ -62,7 +79,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     /// Opening the app again (Finder, Spotlight) while it is running shows the popup.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard statusItem != nil else { return true } // still asking about another copy
+        if restartIfReplaced() { return true }
         if !flag { showPopover(atCursor: false) }
+        return true
+    }
+
+    /// The app was replaced in Finder while this one kept running, and the user opens it: macOS hands
+    /// that to this process, which would go on as the old version. Start the one on disk instead.
+    private func restartIfReplaced() -> Bool {
+        guard editorModel?.hasUnsavedChanges != true, // quitting would stop to ask; the new one would not wait
+              let bundleID = Bundle.main.bundleIdentifier,
+              let onDisk = Installer.copy(at: Bundle.main.bundleURL, bundleID: bundleID),
+              UpdateChecker.isNewer(onDisk.version, than: UpdateChecker.currentVersion),
+              Installer.relaunch(onDisk.url) else { return false }
+        NSApp.terminate(nil)
         return true
     }
 
@@ -80,6 +111,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     /// Applies theme, language and hotkey to the running app.
     func applyPreferences() {
+        applyAppearance()
+        registerHotkey()
+
+        refreshUpdate()
+        checkForUpdate()
+    }
+
+    private func applyAppearance() {
         switch prefs.theme {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
@@ -87,11 +126,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
 
         Lang.forced = prefs.language == "system" ? nil : prefs.language
-
-        registerHotkey()
-
-        refreshUpdate()
-        checkForUpdate()
     }
 
     // MARK: - Hotkey
