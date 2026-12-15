@@ -5,7 +5,7 @@ namespace JumpListLauncher.Helpers;
 
 public static class Strings
 {
-    private static readonly Dictionary<string, string> Ko = new()
+    internal static readonly Dictionary<string, string> Ko = new()
     {
         ["Settings"]       = "그룹 설정",
         ["Close"]          = "닫기",
@@ -94,7 +94,7 @@ public static class Strings
         ["UpdateOpenReleasePage"] = "릴리스 페이지 열기",
     };
 
-    private static readonly Dictionary<string, string> En = new()
+    internal static readonly Dictionary<string, string> En = new()
     {
         ["Settings"]       = "Group Settings",
         ["Close"]          = "Close",

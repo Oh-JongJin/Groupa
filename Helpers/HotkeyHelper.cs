@@ -180,7 +180,10 @@ public static class HotkeyHelper
             return true;
         }
 
-        if (char.IsAsciiLetter(key[0]) && Enum.TryParse(key, true, out Key parsed) && Enum.IsDefined(parsed)
+        // Letters and digits only: Enum.TryParse would also take "G,F1" and combine the two values
+        // into a third, unrelated key.
+        if (char.IsAsciiLetter(key[0]) && key.All(char.IsAsciiLetterOrDigit)
+            && Enum.TryParse(key, true, out Key parsed) && Enum.IsDefined(parsed)
             && parsed is not (Key.None or Key.ImeProcessed or Key.DeadCharProcessed or Key.System))
         {
             wpfKey = parsed;

@@ -121,6 +121,9 @@ Groupa는 사용자 정보를 수집하지 않습니다. 네트워크는 업데�
 # Windows (.NET 8 SDK)
 dotnet publish -c Release -r win-x64
 
+# Windows 테스트
+dotnet test tests/Groupa.Tests
+
 # macOS (Xcode)
 cd macos && ./build.sh
 

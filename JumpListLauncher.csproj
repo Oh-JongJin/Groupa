@@ -18,10 +18,17 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <ApplicationIcon>groupa.ico</ApplicationIcon>
     <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+
+    <!-- tests/ has its own project: keep its sources out of the app -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Drawing.Common" Version="8.0.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Groupa.Tests" />
   </ItemGroup>
 
   <ItemGroup>
