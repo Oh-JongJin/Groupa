@@ -164,8 +164,7 @@ public static class UpdateChecker
             // Only ever download from this repository's releases
             if (!url.StartsWith(DownloadPrefix, StringComparison.OrdinalIgnoreCase)) continue;
 
-            long size = asset.TryGetProperty("size", out var s) && s.TryGetInt64(out var n) ? n : 0;
-            return new UpdateInfo(version, releaseUrl, url, size, ParseSha256(GetString(asset, "digest")));
+            return new UpdateInfo(version, releaseUrl, url, GetSize(asset), ParseSha256(GetString(asset, "digest")));
         }
         return null;
     }
@@ -195,6 +194,12 @@ public static class UpdateChecker
 
     private static bool IsTrue(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+
+    /// <summary>The "size" in bytes; 0 (unknown, so not checked) if it is missing or not a whole number.</summary>
+    private static long GetSize(JsonElement obj) =>
+        obj.TryGetProperty("size", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetInt64(out var n) && n > 0
+            ? n
+            : 0;
 
     private static string? GetString(JsonElement obj, string name) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
@@ -226,8 +231,7 @@ public static class UpdateChecker
                     var release = GetString(root, "release_url");
                     if (release == null || !release.StartsWith(RepoPrefix, StringComparison.OrdinalIgnoreCase))
                         release = ReleasesPage;
-                    long size = root.TryGetProperty("size", out var s) && s.TryGetInt64(out var n) ? n : 0;
-                    state.Latest = new UpdateInfo(version, release, download, size, ParseSha256(GetString(root, "sha256")));
+                    state.Latest = new UpdateInfo(version, release, download, GetSize(root), ParseSha256(GetString(root, "sha256")));
                 }
             }
         }

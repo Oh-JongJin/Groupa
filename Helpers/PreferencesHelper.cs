@@ -7,8 +7,10 @@ namespace JumpListLauncher.Helpers;
 
 public static class PreferencesHelper
 {
-    private static readonly string _path = AppPaths.PreferencesPath;
     private static Preferences? _cached;
+
+    /// <summary>Forget the loaded preferences, so the next <see cref="Load"/> reads the file again (tests).</summary>
+    internal static void ResetCache() => _cached = null;
 
     public static Preferences Load()
     {
@@ -16,9 +18,10 @@ public static class PreferencesHelper
 
         try
         {
-            if (File.Exists(_path))
+            var path = AppPaths.PreferencesPath;
+            if (File.Exists(path))
             {
-                var json = File.ReadAllText(_path);
+                var json = File.ReadAllText(path);
                 _cached = JsonSerializer.Deserialize<Preferences>(json) ?? new Preferences();
                 return _cached;
             }
@@ -37,7 +40,7 @@ public static class PreferencesHelper
             WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
-        File.WriteAllText(_path, JsonSerializer.Serialize(prefs, options));
+        File.WriteAllText(AppPaths.PreferencesPath, JsonSerializer.Serialize(prefs, options));
     }
 
     /// <summary>

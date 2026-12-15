@@ -1,7 +1,7 @@
 name: Build and release
 
-# Pull requests: build both platforms (nothing is published).
-# Tags like v1.4.0: build both platforms and publish a GitHub Release with the zips.
+# Pull requests: test and build both platforms (nothing is published).
+# Tags like v1.4.0: test and build both platforms and publish a GitHub Release with the zips.
 on:
   pull_request:
   push:
@@ -30,6 +30,9 @@ jobs:
             Write-Error "Tag v$tag does not match <Version>$version</Version> in JumpListLauncher.csproj"
             exit 1
           }
+
+      - name: Test
+        run: dotnet test tests/Groupa.Tests/Groupa.Tests.csproj -c Release
 
       - name: Publish
         run: dotnet publish JumpListLauncher.csproj -c Release -r win-x64

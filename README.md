@@ -121,6 +121,9 @@ Stored in `%LOCALAPPDATA%\Groupa` (on macOS, `~/Library/Application Support/Grou
 # Windows (.NET 8 SDK)
 dotnet publish -c Release -r win-x64
 
+# Windows tests
+dotnet test tests/Groupa.Tests
+
 # macOS (Xcode)
 cd macos && ./build.sh
 
