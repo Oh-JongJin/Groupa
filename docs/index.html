@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Groupa — 작업 표시줄 앱 런처 (Windows · macOS)</title>
+  <meta name="description" content="Groupa는 자주 쓰는 앱·파일·폴더·웹 주소를 작업 표시줄 아이콘 하나에 모아 두는 무료 오픈 소스 런처입니다. Windows 10/11과 macOS 13 이상에서 쓸 수 있습니다." />
+  <link rel="canonical" href="https://oh-jongjin.github.io/Groupa/" />
+  <link rel="alternate" hreflang="ko" href="https://oh-jongjin.github.io/Groupa/" />
+  <link rel="alternate" hreflang="en" href="https://oh-jongjin.github.io/Groupa/en/" />
+  <link rel="alternate" hreflang="x-default" href="https://oh-jongjin.github.io/Groupa/en/" />
+  <!-- Search engine ownership tags (google-site-verification, naver-site-verification) go here. -->
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Groupa" />
+  <meta property="og:title" content="Groupa — 작업 표시줄 앱 런처 (Windows · macOS)" />
+  <meta property="og:description" content="자주 쓰는 앱·파일·폴더·웹 주소를 작업 표시줄 아이콘 하나에 모아 두는 무료 오픈 소스 런처" />
+  <meta property="og:url" content="https://oh-jongjin.github.io/Groupa/" />
+  <meta property="og:image" content="https://oh-jongjin.github.io/Groupa/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <link rel="stylesheet" href="assets/site.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Groupa",
+    "description": "자주 쓰는 앱·파일·폴더·웹 주소를 작업 표시줄 아이콘 하나에 모아 두는 무료 오픈 소스 런처. Windows에서는 작업 표시줄 팝업, macOS에서는 메뉴 막대 팝업으로 동작합니다.",
+    "url": "https://oh-jongjin.github.io/Groupa/",
+    "image": "https://oh-jongjin.github.io/Groupa/assets/icon-512.png",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11, macOS 13 이상",
+    "inLanguage": ["ko", "en"],
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "license": "https://github.com/Oh-JongJin/Groupa/blob/main/LICENSE",
+    "downloadUrl": "https://github.com/Oh-JongJin/Groupa/releases/latest",
+    "sameAs": "https://github.com/Oh-JongJin/Groupa",
+    "author": { "@type": "Person", "name": "Oh-JongJin", "url": "https://github.com/Oh-JongJin" }
+  }
+  </script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./"><img src="assets/icon-64.png" alt="" width="32" height="32" />Groupa</a>
+      <nav aria-label="바로 가기">
+        <a href="#install">설치</a>
+        <a href="https://github.com/Oh-JongJin/Groupa">GitHub</a>
+        <a href="en/" lang="en" hreflang="en">English</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="hero">
+        <img src="assets/icon-240.png" alt="Groupa 아이콘" width="120" height="120" />
+        <h1>Groupa</h1>
+        <p class="tagline">자주 쓰는 앱을 작업 표시줄 아이콘 하나에 모아 두는 런처</p>
+        <div class="buttons">
+          <a class="button" data-asset="Windows" href="https://github.com/Oh-JongJin/Groupa/releases/latest">Windows용 내려받기</a>
+          <a class="button secondary" data-asset="macOS" href="https://github.com/Oh-JongJin/Groupa/releases/latest">macOS용 내려받기</a>
+        </div>
+        <p class="meta">Windows 10 / 11 · macOS 13 이상 · 무료 · 오픈 소스(MIT)<span hidden> · 최신 버전 <span data-version></span></span></p>
+      </div>
+
+      <figure class="demo">
+        <img src="howtouse.gif" alt="작업 표시줄의 Groupa 아이콘을 눌러 앱 목록을 띄우고 앱을 실행하는 모습" width="2276" height="1346" />
+      </figure>
+
+      <section id="about">
+        <h2>Groupa는 어떤 프로그램인가요?</h2>
+        <p class="lead">Groupa는 자주 쓰는 앱, 파일, 폴더, 웹 주소를 아이콘 하나에 모아 두는 무료 오픈 소스 런처입니다. Windows에서는 작업 표시줄의 아이콘을, macOS에서는 메뉴 막대의 아이콘을 누르면 목록이 바로 뜨고, 숫자 키나 이름 검색으로 실행합니다. 작업 표시줄에 아이콘을 여러 개 고정하지 않아도 됩니다.</p>
+      </section>
+
+      <section id="features">
+        <h2>기능</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>아이콘 하나로 열기</h3>
+            <p>작업 표시줄의 Groupa 아이콘을 누르면 앱 목록이 아이콘 바로 위에 뜹니다. macOS에서는 메뉴 막대에서 뜹니다.</p>
+          </div>
+          <div class="card">
+            <h3>그룹으로 정리</h3>
+            <p>앱, 파일, 폴더, 웹 주소를 그룹으로 나눠 등록합니다. Windows에서는 파일을 끌어다 놓아도 됩니다.</p>
+          </div>
+          <div class="card">
+            <h3>키보드로 실행</h3>
+            <p>숫자 키 <kbd>1</kbd>~<kbd>9</kbd>, 방향키, <kbd>Enter</kbd>로 실행하고, 글자를 입력하면 모든 그룹에서 이름으로 찾습니다.</p>
+          </div>
+          <div class="card">
+            <h3>글로벌 단축키</h3>
+            <p>어느 화면에서든 단축키로 팝업을 엽니다. 컴퓨터를 켤 때 함께 시작하게 할 수도 있습니다.</p>
+          </div>
+          <div class="card">
+            <h3>테마와 언어</h3>
+            <p>다크·라이트 테마와 한국어·영어를 지원하고, 시스템 설정을 따르게 할 수 있습니다.</p>
+          </div>
+          <div class="card">
+            <h3>업데이트 알림</h3>
+            <p>새 버전이 나오면 팝업에 업데이트 버튼이 나타납니다. Windows에서는 버튼 한 번으로 업데이트합니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="install">
+        <h2>설치</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Windows 10 / 11</h3>
+            <ol>
+              <li><a data-asset="Windows" href="https://github.com/Oh-JongJin/Groupa/releases/latest">Windows용 zip</a>을 받아 원하는 폴더에 압축을 풉니다.</li>
+              <li><code>Groupa.exe</code>를 작업 표시줄로 끌어다 고정합니다.</li>
+              <li>작업 표시줄의 아이콘을 누르면 됩니다.</li>
+            </ol>
+            <p>설치 과정 없이 exe 파일 하나로 실행됩니다.</p>
+          </div>
+          <div class="card">
+            <h3>macOS 13 이상</h3>
+            <ol>
+              <li><a data-asset="macOS" href="https://github.com/Oh-JongJin/Groupa/releases/latest">macOS용 zip</a>을 받아 압축을 풉니다.</li>
+              <li><code>Groupa.app</code>을 열고, 응용 프로그램 폴더에 설치할지 물으면 <b>설치</b>를 누릅니다.</li>
+              <li>메뉴 막대의 Groupa 아이콘을 누르면 됩니다.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="note">
+          <p><b>처음 실행할 때 경고가 뜰 수 있습니다.</b> Groupa는 코드 서명이 되어 있지 않습니다.</p>
+          <ul>
+            <li><b>Windows</b>: "Windows의 PC 보호" 창에서 <b>추가 정보 → 실행</b></li>
+            <li><b>macOS</b>: <b>시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기</b></li>
+          </ul>
+          <p>릴리스 파일은 공개된 소스로 GitHub Actions에서만 빌드합니다.</p>
+        </div>
+      </section>
+
+      <section id="usage">
+        <h2>사용법</h2>
+        <p>앱을 추가하거나 정리하려면 팝업 아래의 <b>그룹 설정</b>을, 단축키·테마·언어를 바꾸려면 <b>환경 설정</b>을 누릅니다.</p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th scope="col">키</th><th scope="col">동작</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd>1</kbd> ~ <kbd>9</kbd></td><td>앞에서부터 1~9번째 앱 실행</td></tr>
+              <tr><td><kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Enter</kbd></td><td>이동 / 실행</td></tr>
+              <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>그룹 전환</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>방금 지운 항목 되살리기</td></tr>
+              <tr><td>글자 입력</td><td>모든 그룹에서 이름으로 찾기. <kbd>Enter</kbd>로 맨 위 결과 실행</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>검색 지우기, 팝업 닫기</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="privacy">
+        <h2>개인정보</h2>
+        <p class="lead">Groupa는 사용자 정보를 수집하지 않습니다. 네트워크는 업데이트 확인과 내려받기에만, GitHub로만 연결하며 환경 설정에서 끌 수 있습니다. 설정과 앱 목록은 내 컴퓨터에만 저장됩니다.</p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="links">
+        <a href="https://github.com/Oh-JongJin/Groupa">GitHub 저장소</a>
+        <a href="https://github.com/Oh-JongJin/Groupa/releases">릴리스 내역</a>
+        <a href="https://github.com/Oh-JongJin/Groupa/blob/main/README_kor.md">자세한 설명서</a>
+        <a href="https://github.com/Oh-JongJin/Groupa/issues">문제 알리기</a>
+      </div>
+      <p>Groupa는 <a href="https://github.com/Oh-JongJin/Groupa/blob/main/LICENSE">MIT 라이선스</a>로 공개된 오픈 소스 프로그램입니다.</p>
+    </footer>
+  </div>
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="README_kor.md">한국어</a> | <b>English</b>
+  <a href="README_kor.md">한국어</a> | <b>English</b> | <a href="https://oh-jongjin.github.io/Groupa/en/">Website</a>
 </p>
 
 <p align="center">
