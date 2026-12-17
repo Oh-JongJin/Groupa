@@ -225,4 +225,7 @@ public static class Strings
     }
 
     public static bool IsKorean => Current == Ko;
+
+    /// <summary>English was picked in Preferences, as opposed to following the language of Windows.</summary>
+    public static bool EnglishChosen => _forcedLang == "en";
 }
