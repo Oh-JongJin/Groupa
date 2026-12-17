@@ -61,31 +61,42 @@ public static class IconExtractor
     /// Inbox Windows executables whose file description isn't localized (e.g. calc.exe reports
     /// "Windows Calculator" on a Korean system) or differs from the Start menu name. Their names are
     /// read from the Start menu (shell:AppsFolder), so Windows supplies the localized text.
+    /// Windows gives those names in its own language whatever language the process asks for, so
+    /// the English names are kept here for when English is picked in Preferences.
     /// </summary>
-    private static readonly Dictionary<string, string> InboxAppIds = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, (string AppId, string EnglishName)> InboxApps = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["calc.exe"] = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
-        ["explorer.exe"] = "Microsoft.Windows.Explorer",
-        ["notepad.exe"] = "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App",
-        ["mspaint.exe"] = "Microsoft.Paint_8wekyb3d8bbwe!App",
-        ["snippingtool.exe"] = "Microsoft.ScreenSketch_8wekyb3d8bbwe!App",
+        ["calc.exe"] = ("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Calculator"),
+        ["explorer.exe"] = ("Microsoft.Windows.Explorer", "File Explorer"),
+        ["notepad.exe"] = ("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "Notepad"),
+        ["mspaint.exe"] = ("Microsoft.Paint_8wekyb3d8bbwe!App", "Paint"),
+        ["snippingtool.exe"] = ("Microsoft.ScreenSketch_8wekyb3d8bbwe!App", "Snipping Tool"),
     };
+
+    /// <summary>
+    /// The inbox app a path stands for: the Windows copy, or a bare name found via PATH, but not a
+    /// same-named file somewhere else.
+    /// </summary>
+    internal static bool TryGetInboxApp(string path, string resolvedPath, string windowsDirectory,
+        out (string AppId, string EnglishName) app)
+    {
+        if (!InboxApps.TryGetValue(Path.GetFileName(path), out app)) return false;
+
+        bool isBareName = !Path.IsPathRooted(path);
+        return isBareName || resolvedPath.StartsWith(windowsDirectory + "\\", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static string? GetInboxAppName(string path, string resolvedPath)
     {
-        var fileName = Path.GetFileName(path);
-        if (!InboxAppIds.TryGetValue(fileName, out var appId)) return null;
-
-        // Only for the Windows copy (or a bare name resolved via PATH), not a same-named file elsewhere
-        bool isBareName = !Path.IsPathRooted(path);
         var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        if (!isBareName && !resolvedPath.StartsWith(winDir + "\\", StringComparison.OrdinalIgnoreCase))
-            return null;
+        if (!TryGetInboxApp(path, resolvedPath, winDir, out var app)) return null;
+
+        if (Strings.EnglishChosen) return app.EnglishName;
 
         try
         {
             var iid = typeof(IShellItem).GUID;
-            SHCreateItemFromParsingName("shell:AppsFolder\\" + appId, IntPtr.Zero, ref iid, out var item);
+            SHCreateItemFromParsingName("shell:AppsFolder\\" + app.AppId, IntPtr.Zero, ref iid, out var item);
             item.GetDisplayName(SIGDN_NORMALDISPLAY, out var name);
             Marshal.ReleaseComObject(item);
             return string.IsNullOrWhiteSpace(name) ? null : name;
@@ -123,6 +134,9 @@ public static class IconExtractor
         _iconCache.Clear();
         _displayNameCache.Clear();
     }
+
+    /// <summary>Forget the names only; the names of inbox Windows apps depend on the language in Preferences.</summary>
+    public static void ClearDisplayNames() => _displayNameCache.Clear();
 
     public static BitmapSource? ExtractIcon(string path)
     {

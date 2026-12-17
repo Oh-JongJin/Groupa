@@ -496,7 +496,11 @@ public partial class App : Application
     {
         var prefs = PreferencesHelper.Load();
 
+        bool englishNames = Strings.EnglishChosen;
         Strings.SetLanguage(prefs.Language);
+        if (Strings.EnglishChosen != englishNames)
+            IconExtractor.ClearDisplayNames();
+
         var dark = PreferencesHelper.ResolveDarkMode(prefs);
         if (dark != IsDarkMode)
         {
