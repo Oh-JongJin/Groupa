@@ -16,6 +16,19 @@
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
+        <!-- The edit box a name turns into while renaming; sized so the row keeps its height and the text its place -->
+        <Style TargetType="TextBox" x:Key="RenameBox" BasedOn="{StaticResource EditorTextBox}">
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="Margin" Value="-5,-1,0,-1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource EditorAccent}"/>
+            <Setter Property="MaxLength" Value="200"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="20">
@@ -88,7 +101,22 @@
                                Margin="0,0,10,0" VerticalAlignment="Center"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBox Style="{StaticResource RenameBox}"
+                                     Text="{Binding RenameText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsVisibleChanged="RenameBox_IsVisibleChanged"
+                                     PreviewKeyDown="RenameBox_PreviewKeyDown"
+                                     LostFocus="RenameBox_LostFocus"/>
                             <TextBlock Text="{Binding SecondaryText}" FontSize="11"
                                        Foreground="{DynamicResource EditorSecondaryText}"
                                        TextTrimming="CharacterEllipsis" Margin="0,1,0,0">

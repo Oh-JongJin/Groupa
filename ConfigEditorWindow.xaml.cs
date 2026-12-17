@@ -70,6 +70,46 @@ public class AppEditItem : INotifyPropertyChanged
     /// <summary>Path shown under the name; hidden when it would just repeat the name (e.g. URLs).</summary>
     public string SecondaryText => string.Equals(DisplayName, Path, StringComparison.OrdinalIgnoreCase) ? "" : Path;
 
+    private bool _isRenaming;
+    private string _renameText = "";
+    private string _renameStart = "";
+
+    /// <summary>The name is being edited in place in the list.</summary>
+    public bool IsRenaming
+    {
+        get => _isRenaming;
+        private set { _isRenaming = value; Notify(nameof(IsRenaming)); }
+    }
+
+    /// <summary>What is in the edit box while renaming.</summary>
+    public string RenameText
+    {
+        get => _renameText;
+        set { _renameText = value; Notify(nameof(RenameText)); }
+    }
+
+    public void BeginRename()
+    {
+        _renameStart = DisplayName;
+        RenameText = _renameStart;
+        IsRenaming = true;
+    }
+
+    /// <summary>
+    /// Ends the edit. Kept unchanged, the name stays as it was, so an automatic name isn't frozen
+    /// into a custom one; kept empty, the item goes back to its automatic name.
+    /// </summary>
+    public void EndRename(bool keep)
+    {
+        if (!IsRenaming) return;
+        IsRenaming = false;
+        if (!keep) return;
+
+        var newName = RenameText.Trim();
+        if (newName != _renameStart)
+            Name = newName;
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     private void NotifyDisplay() { Notify(nameof(DisplayName)); Notify(nameof(SecondaryText)); }
@@ -187,6 +227,7 @@ public partial class ConfigEditorWindow : Window
         if (index < 0 || index >= _config.Groups.Count) return;
         var group = _config.Groups[index];
         GroupNameBox.Text = group.GroupName;
+        EndRename(keep: false);
         _items.Clear();
         foreach (var app in group.Apps)
         {
@@ -238,6 +279,7 @@ public partial class ConfigEditorWindow : Window
 
     private void SaveCurrentGroupApps()
     {
+        EndRename(keep: true); // a name still being typed counts
         if (_selectedGroupIndex < 0 || _selectedGroupIndex >= _config.Groups.Count) return;
         var group = _config.Groups[_selectedGroupIndex];
         group.GroupName = GroupNameBox.Text.Trim();
@@ -393,85 +435,100 @@ public partial class ConfigEditorWindow : Window
     private void RenameApp_Click(object sender, RoutedEventArgs e)
     {
         if (AppListBox.SelectedItem is AppEditItem item)
-            ShowRenameDialog(item);
+            BeginRename(item);
     }
 
     private void AppListBox_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (AppListBox.SelectedItem is AppEditItem item)
-            ShowRenameDialog(item);
+        // A double-click inside the edit box selects a word there
+        if (_renaming != null || e.ChangedButton != MouseButton.Left) return;
+        if (ItemAt(e.GetPosition(AppListBox)) is { } item)
+            BeginRename(item);
     }
 
-    private void ShowRenameDialog(AppEditItem item)
+    // === Renaming in place: the name turns into an edit box in its row ===
+
+    private AppEditItem? _renaming;
+    private System.Windows.Controls.TextBox? _renameBox;
+
+    private void BeginRename(AppEditItem item)
     {
-        var currentName = item.DisplayName;
+        if (item.IsRenaming) return;
+        EndRename(keep: true);
 
-        var inputWindow = new Window
-        {
-            Title = Strings.Get("RenameTitle"),
-            Width = 420, Height = 190,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-            ResizeMode = ResizeMode.NoResize,
-            Background = (System.Windows.Media.Brush)FindResource("EditorWindowBg")
-        };
-        inputWindow.SourceInitialized += (_, _) => DwmHelper.ApplyTitleBarTheme(inputWindow);
+        AppListBox.SelectedItem = item;
+        AppListBox.ScrollIntoView(item);
+        _renaming = item;
+        TxtDropHint.Text = Strings.Get("RenameHint");
+        item.BeginRename(); // shows the row's edit box, which takes the focus in RenameBox_IsVisibleChanged
+    }
 
-        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(16) };
-        var label = new System.Windows.Controls.TextBlock
-        {
-            Text = Strings.Get("RenamePrompt"),
-            Foreground = (System.Windows.Media.Brush)FindResource("HeaderForeground"),
-            FontSize = 13, Margin = new Thickness(0, 0, 0, 8)
-        };
-        var textBox = new System.Windows.Controls.TextBox
-        {
-            Style = (Style)FindResource("EditorTextBox"),
-            Text = currentName
-        };
-        textBox.SelectAll();
-        var btnOk = new System.Windows.Controls.Button
-        {
-            Content = "OK", Width = 80, Height = 30, Padding = new Thickness(0),
-            Style = (Style)FindResource("EditorButton"),
-            Margin = new Thickness(0, 12, 0, 0),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right
-        };
-        btnOk.Click += (s, ev) => { inputWindow.DialogResult = true; inputWindow.Close(); };
-        textBox.KeyDown += (s, ev) =>
-        {
-            if (ev.Key == System.Windows.Input.Key.Enter)
-            {
-                inputWindow.DialogResult = true;
-                inputWindow.Close();
-            }
-            else if (ev.Key == System.Windows.Input.Key.Escape)
-            {
-                inputWindow.DialogResult = false;
-                inputWindow.Close();
-            }
-        };
-        inputWindow.KeyDown += (s, ev) =>
-        {
-            if (ev.Key == System.Windows.Input.Key.Escape)
-            {
-                inputWindow.DialogResult = false;
-                inputWindow.Close();
-            }
-        };
+    /// <param name="returnFocus">Put the focus back on the row (ended from the keyboard, not by clicking elsewhere).</param>
+    private void EndRename(bool keep, bool returnFocus = false)
+    {
+        if (_renaming is not { } item) return;
+        _renaming = null;
+        _renameBox = null;
+        TxtDropHint.Text = Strings.Get("DropHint");
+        item.EndRename(keep);
 
-        panel.Children.Add(label);
-        panel.Children.Add(textBox);
-        panel.Children.Add(btnOk);
-        inputWindow.Content = panel;
+        if (returnFocus && AppListBox.ItemContainerGenerator.ContainerFromItem(item) is System.Windows.Controls.ListBoxItem row)
+            row.Focus();
+    }
 
-        if (inputWindow.ShowDialog() == true)
+    private void RenameBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.TextBox box || !box.IsVisible) return;
+        if (!ReferenceEquals(box.DataContext, _renaming)) return;
+
+        _renameBox = box;
+        System.Windows.Automation.AutomationProperties.SetName(box, Strings.Get("Rename"));
+        // After the click or menu that started the rename has finished moving the focus
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
-            var newName = textBox.Text.Trim();
-            // Unchanged → keep as is, so an automatic name isn't frozen into a custom one.
-            // Empty → back to the automatic name.
-            if (newName != currentName)
-                item.Name = newName;
+            if (!ReferenceEquals(box, _renameBox)) return;
+            box.Focus();
+            box.SelectAll();
+        });
+    }
+
+    private void RenameBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.TextBox box) return;
+
+        // (While an input method is composing, Enter and Esc arrive as ImeProcessed and belong to it)
+        if (e.Key == Key.Enter) { EndRename(keep: true, returnFocus: true); e.Handled = true; }
+        else if (e.Key == Key.Escape) { EndRename(keep: false, returnFocus: true); e.Handled = true; }
+        // Up/Down stay in the box, as in Explorer, instead of moving to another row and ending the edit
+        else if (e.Key == Key.Up) { box.CaretIndex = 0; e.Handled = true; }
+        else if (e.Key == Key.Down) { box.CaretIndex = box.Text.Length; e.Handled = true; }
+    }
+
+    private void RenameBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        // Focus went to another control in this window (not to a menu or another window)
+        if (ReferenceEquals(sender, _renameBox))
+            EndRename(keep: true);
+    }
+
+    /// <summary>A click anywhere outside the edit box keeps the name, also where the click moves no focus.</summary>
+    protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseDown(e);
+        if (_renameBox is { } box && !IsInside(e.OriginalSource as DependencyObject, box))
+            EndRename(keep: true);
+    }
+
+    private static bool IsInside(DependencyObject? element, DependencyObject ancestor)
+    {
+        while (element != null)
+        {
+            if (ReferenceEquals(element, ancestor)) return true;
+            element = element is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(element)
+                : LogicalTreeHelper.GetParent(element);
         }
+        return false;
     }
 
     private void RemoveApp_Click(object sender, RoutedEventArgs e)
@@ -587,6 +644,7 @@ public partial class ConfigEditorWindow : Window
     {
         // Mouse right-click targets the item under the mouse (no menu on empty space);
         // the keyboard menu key (CursorLeft == -1) uses the current selection.
+        if (_renaming != null) return; // the edit box shows its own menu
         if (e.CursorLeft >= 0)
         {
             var item = ItemAt(Mouse.GetPosition(AppListBox));
@@ -602,12 +660,13 @@ public partial class ConfigEditorWindow : Window
 
     private void AppListBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (_renaming != null) return; // the keys belong to the edit box
         if (AppListBox.SelectedItem is not AppEditItem item) return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         bool alt = Keyboard.Modifiers == ModifierKeys.Alt;
 
         if (key == Key.Delete) { RemoveApp_Click(sender, e); e.Handled = true; }
-        else if (key == Key.F2) { ShowRenameDialog(item); e.Handled = true; }
+        else if (key == Key.F2) { BeginRename(item); e.Handled = true; }
         else if (alt && key == Key.Up) { MoveUp_Click(sender, e); e.Handled = true; }
         else if (alt && key == Key.Down) { MoveDown_Click(sender, e); e.Handled = true; }
     }
@@ -631,7 +690,8 @@ public partial class ConfigEditorWindow : Window
     private void AppListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragStart = e.GetPosition(AppListBox);
-        _dragCandidate = ItemAt(_dragStart);
+        // While renaming, a press here is inside the edit box (a press elsewhere has just ended the edit)
+        _dragCandidate = _renaming != null ? null : ItemAt(_dragStart);
     }
 
     private void AppListBox_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
