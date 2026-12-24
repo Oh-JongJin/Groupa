@@ -199,27 +199,29 @@ public static class Strings
         _current = null; // reset cache
     }
 
-    private static Dictionary<string, string> Current
+    /// <summary>The texts for a language preference: "ko", "en", or (anything else) the language of Windows.</summary>
+    private static Dictionary<string, string> Table(string? language)
     {
-        get
-        {
-            if (_current == null)
-            {
-                string lang;
-                if (!string.IsNullOrEmpty(_forcedLang) && _forcedLang != "system")
-                    lang = _forcedLang;
-                else
-                    lang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-
-                _current = lang == "ko" ? Ko : En;
-            }
-            return _current;
-        }
+        string lang = !string.IsNullOrEmpty(language) && language != "system"
+            ? language
+            : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        return lang == "ko" ? Ko : En;
     }
+
+    private static Dictionary<string, string> Current => _current ??= Table(_forcedLang);
 
     public static string Get(string key)
     {
         return Current.TryGetValue(key, out var value) ? value : key;
+    }
+
+    /// <summary>
+    /// A text in the language of a language preference, whatever language Groupa itself is using.
+    /// (Preferences shows the language being picked there before it is saved.)
+    /// </summary>
+    public static string Get(string key, string? language)
+    {
+        return Table(language).TryGetValue(key, out var value) ? value : key;
     }
 
     public static bool IsKorean => Current == Ko;
