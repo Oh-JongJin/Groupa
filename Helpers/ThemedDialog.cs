@@ -17,10 +17,12 @@ public static class ThemedDialog
 {
     public static MessageBoxResult Show(string text, string caption,
         MessageBoxButton buttons = MessageBoxButton.OK, MessageBoxImage image = MessageBoxImage.None,
-        Window? owner = null)
+        Window? owner = null, string? language = null)
     {
         var app = Application.Current;
         Brush Res(string key) => (Brush)app.FindResource(key);
+        // The buttons speak the language of the message (Preferences shows a language before it is saved)
+        string Label(string key) => language == null ? Strings.Get(key) : Strings.Get(key, language);
 
         var result = buttons is MessageBoxButton.YesNo or MessageBoxButton.YesNoCancel
             ? MessageBoxResult.No
@@ -104,20 +106,20 @@ public static class ThemedDialog
         switch (buttons)
         {
             case MessageBoxButton.YesNo:
-                AddButton(Strings.Get("Yes"), MessageBoxResult.Yes, true, false);
-                AddButton(Strings.Get("No"), MessageBoxResult.No, false, true);
+                AddButton(Label("Yes"), MessageBoxResult.Yes, true, false);
+                AddButton(Label("No"), MessageBoxResult.No, false, true);
                 break;
             case MessageBoxButton.YesNoCancel:
-                AddButton(Strings.Get("Yes"), MessageBoxResult.Yes, true, false);
-                AddButton(Strings.Get("No"), MessageBoxResult.No, false, false);
-                AddButton(Strings.Get("Cancel"), MessageBoxResult.Cancel, false, true);
+                AddButton(Label("Yes"), MessageBoxResult.Yes, true, false);
+                AddButton(Label("No"), MessageBoxResult.No, false, false);
+                AddButton(Label("Cancel"), MessageBoxResult.Cancel, false, true);
                 break;
             case MessageBoxButton.OKCancel:
-                AddButton(Strings.Get("OK"), MessageBoxResult.OK, true, false);
-                AddButton(Strings.Get("Cancel"), MessageBoxResult.Cancel, false, true);
+                AddButton(Label("OK"), MessageBoxResult.OK, true, false);
+                AddButton(Label("Cancel"), MessageBoxResult.Cancel, false, true);
                 break;
             default:
-                AddButton(Strings.Get("OK"), MessageBoxResult.OK, true, true);
+                AddButton(Label("OK"), MessageBoxResult.OK, true, true);
                 break;
         }
         root.Children.Add(buttonRow);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using JumpListLauncher.Helpers;
@@ -17,10 +18,52 @@ public partial class PreferencesWindow : Window
     // A newer release is known: the "check now" button is the update button
     private UpdateInfo? _update;
     private bool _checkingUpdate;
+    // What the last "check now" found (a text name and the version it mentions), to say it again in another language
+    private (string Key, string? Version)? _updateStatus;
 
-    private record ComboItem(string Display, string Value)
+    // The language picked in the combo box. This window, and the messages it shows, use it at once, so the
+    // choice is seen before it is made; the rest of Groupa changes when it is saved.
+    private string _language;
+
+    private string T(string key) => Strings.Get(key, _language);
+
+    /// <summary>A choice in a combo box. Its text follows the language picked in this window.</summary>
+    private sealed class ComboItem : INotifyPropertyChanged
     {
+        private readonly string _textKey;
+        private string _display = "";
+
+        public ComboItem(string textKey, string value)
+        {
+            _textKey = textKey;
+            Value = value;
+        }
+
+        public string Value { get; }
+
+        public string Display
+        {
+            get => _display;
+            private set
+            {
+                if (_display == value) return;
+                _display = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Display)));
+            }
+        }
+
+        public void Localize(string language) => Display = Strings.Get(_textKey, language);
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
         public override string ToString() => Display;
+    }
+
+    private static void Fill(System.Windows.Controls.ComboBox combo, string selected, params ComboItem[] items)
+    {
+        combo.DisplayMemberPath = nameof(ComboItem.Display);
+        combo.ItemsSource = items;
+        combo.SelectedIndex = Math.Max(0, Array.FindIndex(items, item => item.Value == selected));
     }
 
     public PreferencesWindow()
@@ -31,61 +74,25 @@ public partial class PreferencesWindow : Window
         _prefs = PreferencesHelper.Load();
         _hotkeyModifiers = _prefs.HotkeyModifiers;
         _hotkeyKey = _prefs.HotkeyKey;
+        _language = _prefs.Language;
 
-        // Localize labels
-        Title = Strings.Get("Preferences");
-        LblTheme.Text = Strings.Get("ThemeLabel");
-        LblLanguage.Text = Strings.Get("LanguageLabel");
-        LblHotkey.Text = Strings.Get("HotkeyLabel");
-        LblPopupPosition.Text = Strings.Get("PopupPositionLabel");
-        BtnSave.Content = Strings.Get("Save");
-        BtnCancel.Content = Strings.Get("Cancel");
-        ChkHotkeyEnabled.Content = Strings.Get("HotkeyEnabled");
-        ChkBackground.Content = Strings.Get("BackgroundEnabled");
-        BackgroundLockInfo.ToolTip = Strings.Get("BackgroundLockedHint");
-        ChkStartWithWindows.Content = Strings.Get("StartWithWindows");
-        ChkUpdateCheck.Content = Strings.Get("UpdateCheckEnabled");
         ChkUpdateCheck.IsChecked = _prefs.UpdateCheckEnabled;
         TxtVersion.Text = "Groupa v" + UpdateChecker.CurrentVersionText;
-        ShowUpdateButton();
 
-        // Theme ComboBox
-        var themeItems = new[]
-        {
-            new ComboItem(Strings.Get("ThemeSystem"), "system"),
-            new ComboItem(Strings.Get("ThemeDark"), "dark"),
-            new ComboItem(Strings.Get("ThemeLight"), "light"),
-        };
-        CmbTheme.ItemsSource = themeItems;
-        CmbTheme.SelectedIndex = _prefs.Theme switch
-        {
-            "dark" => 1,
-            "light" => 2,
-            _ => 0
-        };
+        Fill(CmbTheme, _prefs.Theme,
+            new ComboItem("ThemeSystem", "system"),
+            new ComboItem("ThemeDark", "dark"),
+            new ComboItem("ThemeLight", "light"));
 
-        // Language ComboBox
-        var langItems = new[]
-        {
-            new ComboItem(Strings.Get("LangSystem"), "system"),
-            new ComboItem(Strings.Get("LangKorean"), "ko"),
-            new ComboItem(Strings.Get("LangEnglish"), "en"),
-        };
-        CmbLanguage.ItemsSource = langItems;
-        CmbLanguage.SelectedIndex = _prefs.Language switch
-        {
-            "ko" => 1,
-            "en" => 2,
-            _ => 0
-        };
+        Fill(CmbLanguage, _prefs.Language,
+            new ComboItem("LangSystem", "system"),
+            new ComboItem("LangKorean", "ko"),
+            new ComboItem("LangEnglish", "en"));
 
         // Popup position (hotkey)
-        CmbPopupPosition.ItemsSource = new[]
-        {
-            new ComboItem(Strings.Get("PopupPositionTaskbar"), "taskbar"),
-            new ComboItem(Strings.Get("PopupPositionCursor"), "cursor"),
-        };
-        CmbPopupPosition.SelectedIndex = _prefs.PopupPosition == "cursor" ? 1 : 0;
+        Fill(CmbPopupPosition, _prefs.PopupPosition,
+            new ComboItem("PopupPositionTaskbar", "taskbar"),
+            new ComboItem("PopupPositionCursor", "cursor"));
 
         // Windows critical red (light / dark); high contrast keeps the system text color
         if (!SystemParameters.HighContrast)
@@ -103,11 +110,47 @@ public partial class PreferencesWindow : Window
         ChkHotkeyEnabled.IsChecked = _prefs.HotkeyEnabled;
         TxtHotkey.Text = HotkeyHelper.FormatHotkey(_hotkeyModifiers, _hotkeyKey);
         UpdateHotkeyPanelVisibility();
-        UpdateStartWithWindows();
-        UpdateHotkeyStatus();
+        Localize();
+
+        // Picking a language shows it here at once. Nothing is saved, and nothing outside this window
+        // changes, until Save.
+        CmbLanguage.SelectionChanged += (_, _) =>
+        {
+            if (CmbLanguage.SelectedItem is not ComboItem picked || picked.Value == _language) return;
+            _language = picked.Value;
+            Localize();
+        };
 
         // Closed while the hotkey box still had the focus
         Closed += (_, _) => HotkeyHelper.Resume();
+    }
+
+    /// <summary>Every text of this window, in the language picked in it.</summary>
+    private void Localize()
+    {
+        Title = T("Preferences");
+        LblTheme.Text = T("ThemeLabel");
+        LblLanguage.Text = T("LanguageLabel");
+        LblHotkey.Text = T("HotkeyLabel");
+        LblPopupPosition.Text = T("PopupPositionLabel");
+        BtnSave.Content = T("Save");
+        BtnCancel.Content = T("Cancel");
+        ChkHotkeyEnabled.Content = T("HotkeyEnabled");
+        ChkBackground.Content = T("BackgroundEnabled");
+        BackgroundLockInfo.ToolTip = T("BackgroundLockedHint");
+        ChkStartWithWindows.Content = T("StartWithWindows");
+        ChkUpdateCheck.Content = T("UpdateCheckEnabled");
+
+        foreach (var combo in new[] { CmbTheme, CmbLanguage, CmbPopupPosition })
+        {
+            foreach (ComboItem item in combo.Items) item.Localize(_language);
+        }
+
+        if (TxtHotkey.IsKeyboardFocused) TxtHotkey.Text = T("HotkeyHint");
+        UpdateStartWithWindows();
+        UpdateHotkeyStatus();
+        ShowUpdateButton();
+        ShowUpdateStatus(_updateStatus?.Key, _updateStatus?.Version);
     }
 
     private void ChkHotkeyEnabled_Changed(object sender, RoutedEventArgs e)
@@ -137,7 +180,7 @@ public partial class PreferencesWindow : Window
         _syncingStartWithWindows = true;
         ChkStartWithWindows.IsEnabled = background;
         ChkStartWithWindows.IsChecked = background && _startWithWindows;
-        ChkStartWithWindows.ToolTip = background ? null : Strings.Get("StartWithWindowsNeedsBackground");
+        ChkStartWithWindows.ToolTip = background ? null : T("StartWithWindowsNeedsBackground");
         _syncingStartWithWindows = false;
     }
 
@@ -152,14 +195,14 @@ public partial class PreferencesWindow : Window
         HotkeyRiskInfo.Visibility = risk == HotkeyRisk.None ? Visibility.Collapsed : Visibility.Visible;
         HotkeyRiskInfo.ToolTip = risk switch
         {
-            HotkeyRisk.Typing => string.Format(Strings.Get("HotkeyRiskTyping"), hotkeyText),
-            HotkeyRisk.CommonShortcut => string.Format(Strings.Get("HotkeyRiskCommon"), hotkeyText),
+            HotkeyRisk.Typing => string.Format(T("HotkeyRiskTyping"), hotkeyText),
+            HotkeyRisk.CommonShortcut => string.Format(T("HotkeyRiskCommon"), hotkeyText),
             _ => null
         };
 
         bool unavailable = ChkHotkeyEnabled.IsChecked == true
             && !HotkeyHelper.IsAvailable(_hotkeyModifiers, _hotkeyKey);
-        TxtHotkeyError.Text = unavailable ? Strings.Get("HotkeyUnavailable") : "";
+        TxtHotkeyError.Text = unavailable ? T("HotkeyUnavailable") : "";
         TxtHotkeyError.Visibility = unavailable ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -180,7 +223,7 @@ public partial class PreferencesWindow : Window
     private void TxtHotkey_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         HotkeyHelper.Suspend();
-        TxtHotkey.Text = Strings.Get("HotkeyHint");
+        TxtHotkey.Text = T("HotkeyHint");
     }
 
     private void TxtHotkey_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -238,14 +281,6 @@ public partial class PreferencesWindow : Window
 
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
-        if (CmbTheme.SelectedItem is ComboItem theme)
-            _prefs.Theme = theme.Value;
-        if (CmbLanguage.SelectedItem is ComboItem lang)
-            _prefs.Language = lang.Value;
-
-        if (CmbPopupPosition.SelectedItem is ComboItem pos)
-            _prefs.PopupPosition = pos.Value;
-
         bool hotkeyEnabled = ChkHotkeyEnabled.IsChecked == true;
         bool background = hotkeyEnabled || ChkBackground.IsChecked == true;
         bool startWithWindows = background && _startWithWindows;
@@ -259,9 +294,9 @@ public partial class PreferencesWindow : Window
         {
             UpdateHotkeyStatus();
             ThemedDialog.Show(
-                string.Format(Strings.Get("HotkeyUnavailableSave"),
+                string.Format(T("HotkeyUnavailableSave"),
                     HotkeyHelper.FormatHotkey(_hotkeyModifiers, _hotkeyKey)),
-                Strings.Get("Preferences"), MessageBoxButton.OK, MessageBoxImage.Warning, this);
+                T("Preferences"), MessageBoxButton.OK, MessageBoxImage.Warning, this, _language);
             return;
         }
 
@@ -269,22 +304,30 @@ public partial class PreferencesWindow : Window
         // Say so first, and how to open Groupa afterwards; Cancel keeps this window open, nothing saved.
         if (App.BackgroundMode && !background)
         {
-            var message = Strings.Get("BackgroundOffNotice");
+            var message = T("BackgroundOffNotice");
             if (!TaskbarPin.IsPinned())
-                message += "\n\n" + Strings.Get("BackgroundOffNotPinned");
-            if (ThemedDialog.Show(message, Strings.Get("Preferences"), MessageBoxButton.OKCancel,
-                    MessageBoxImage.Information, this) != MessageBoxResult.OK)
+                message += "\n\n" + T("BackgroundOffNotPinned");
+            if (ThemedDialog.Show(message, T("Preferences"), MessageBoxButton.OKCancel,
+                    MessageBoxImage.Information, this, _language) != MessageBoxResult.OK)
                 return;
         }
 
         // The Run entry is written here, where the user asked for it (and removed when turned off)
         if (!Autostart.Set(startWithWindows) && startWithWindows)
         {
-            ThemedDialog.Show(Strings.Get("StartWithWindowsFailed"), Strings.Get("Preferences"),
-                MessageBoxButton.OK, MessageBoxImage.Warning, this);
+            ThemedDialog.Show(T("StartWithWindowsFailed"), T("Preferences"),
+                MessageBoxButton.OK, MessageBoxImage.Warning, this, _language);
             return;
         }
 
+        // Only from here on: a save that was turned down above leaves the preferences as they were
+        // (they are the same object the rest of the app reads)
+        if (CmbTheme.SelectedItem is ComboItem theme)
+            _prefs.Theme = theme.Value;
+        if (CmbLanguage.SelectedItem is ComboItem lang)
+            _prefs.Language = lang.Value;
+        if (CmbPopupPosition.SelectedItem is ComboItem pos)
+            _prefs.PopupPosition = pos.Value;
         _prefs.HotkeyEnabled = hotkeyEnabled;
         _prefs.BackgroundEnabled = background;
         _prefs.StartWithWindows = startWithWindows;
@@ -311,11 +354,11 @@ public partial class PreferencesWindow : Window
         _update = UpdateChecker.Available;
         BtnCheckUpdate.IsEnabled = !_checkingUpdate;
         if (_checkingUpdate)
-            BtnCheckUpdate.Content = Strings.Get("UpdateChecking");
+            BtnCheckUpdate.Content = T("UpdateChecking");
         else if (_update != null)
-            BtnCheckUpdate.Content = string.Format(Strings.Get("UpdateButton"), _update.Version.ToString(3));
+            BtnCheckUpdate.Content = string.Format(T("UpdateButton"), _update.Version.ToString(3));
         else
-            BtnCheckUpdate.Content = Strings.Get("UpdateCheckNow");
+            BtnCheckUpdate.Content = T("UpdateCheckNow");
 
         // Same accent as the popup's update button
         if (_update != null && !_checkingUpdate)
@@ -324,10 +367,13 @@ public partial class PreferencesWindow : Window
             BtnCheckUpdate.ClearValue(ForegroundProperty);
     }
 
-    private void ShowUpdateStatus(string? text)
+    /// <param name="key">Name of the text to show under the button; null for nothing</param>
+    /// <param name="version">The version the text mentions, if it does</param>
+    private void ShowUpdateStatus(string? key, string? version = null)
     {
-        TxtUpdateStatus.Text = text ?? "";
-        TxtUpdateStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        _updateStatus = key == null ? null : (key, version);
+        TxtUpdateStatus.Text = key == null ? "" : string.Format(T(key), version);
+        TxtUpdateStatus.Visibility = key == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
@@ -357,9 +403,9 @@ public partial class PreferencesWindow : Window
 
         ShowUpdateButton();
         if (_update != null)
-            ShowUpdateStatus(string.Format(Strings.Get("UpdateFound"), _update.Version.ToString(3)));
+            ShowUpdateStatus("UpdateFound", _update.Version.ToString(3));
         else
-            ShowUpdateStatus(Strings.Get(ok ? "UpdateUpToDate" : "UpdateCheckFailed"));
+            ShowUpdateStatus(ok ? "UpdateUpToDate" : "UpdateCheckFailed");
     }
 
     private void BtnCancel_Click(object sender, RoutedEventArgs e)
