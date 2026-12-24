@@ -1,78 +1,103 @@
 <p align="center">
-  <img src="docs/groupa_icon.png" alt="Groupa" width="112" />
+  <img src="docs/assets/icon-240.png" alt="" width="96" />
 </p>
 
 <h1 align="center">Groupa</h1>
 
 <p align="center">
-  A launcher that keeps your favorite apps behind one taskbar icon
+  <b>One icon on the taskbar is enough.</b><br />
+  It keeps your apps, files, folders and web addresses, ready to open with a number key or by name.
 </p>
 
 <p align="center">
-  <a href="README_kor.md">한국어</a> | <b>English</b> | <a href="https://oh-jongjin.github.io/Groupa/en/">Website</a>
+  <a href="https://oh-jongjin.github.io/Groupa/en/"><b>Website</b></a> ·
+  <a href="https://github.com/Oh-JongJin/Groupa/releases/latest"><b>Download</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#keyboard">Keyboard</a> ·
+  <a href="README_kor.md">한국어</a>
 </p>
 
 <p align="center">
+  <a href="https://github.com/Oh-JongJin/Groupa/releases/latest"><img src="https://img.shields.io/github/v/release/Oh-JongJin/Groupa?label=latest&amp;color=1667d9" alt="Latest version" /></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/macOS-13%2B-000000?logo=apple" alt="macOS 13+" />
-  <img src="https://img.shields.io/github/license/Oh-JongJin/Groupa" alt="License" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Oh-JongJin/Groupa" alt="MIT license" /></a>
 </p>
 
-![Groupa](docs/howtouse.gif)
+<p align="center">
+  <a href="https://oh-jongjin.github.io/Groupa/en/"><img src="docs/howtouse.gif" alt="Clicking the Groupa icon on the taskbar opens the app list above it, and clicking an app opens it. Then the hotkey opens the list and a number key launches an app, the arrow keys switch groups, and typing a name finds an app that Enter launches." width="860" /></a><br />
+  <sub>An illustration, not a recording. You can try it yourself on the <a href="https://oh-jongjin.github.io/Groupa/en/">website</a>.</sub>
+</p>
 
 ## Features
-- Click the Groupa icon on the taskbar and your app list pops up right above it
-- Apps, files, folders and web addresses, sorted into groups
-- Launch from the keyboard (`1`–`9`, arrow keys, `Enter`)
-- Global hotkey, start with Windows
-- Dark/light theme, English/Korean
-- New-version notice (one-click update on Windows)
-- A single exe, nothing to install (Windows)
+
+- **Launch from one icon**: click the icon on the taskbar (the menu bar on macOS) and your list opens. The numbers on the right of the list are the keys.
+- **Type to find**: start typing while the popup is open and every group is searched by name.
+- **Groups**: one for work, one for code. Groups appear as tabs, and `←` `→` switch between them.
+- **Apps, files, folders and web addresses**: add documents, folders and web addresses as well as programs. On Windows you can drop them onto the window.
+- **Global hotkey**: choose a key combination and it opens the popup whatever program you are in.
+- **Dark or light, English or Korean**: choose in Preferences, or let Groupa follow your system settings.
+- **No data collected**: your settings and app list stay on your computer. Groupa goes online only to check for and download updates, only to GitHub, and you can turn that off.
 
 ## Install
 
-### Windows
-1. Download `Groupa_vX.Y.Z_Windows.zip` from [Releases](https://github.com/Oh-JongJin/Groupa/releases/latest) and unzip it anywhere
-2. Drag `Groupa.exe` to the taskbar to pin it
-3. Click the icon on the taskbar
+There is no installer. Download from the [latest release](https://github.com/Oh-JongJin/Groupa/releases/latest), extract and run.
 
-### macOS (13 or later)
-1. Download `Groupa_vX.Y.Z_macOS.zip` from [Releases](https://github.com/Oh-JongJin/Groupa/releases/latest) and unzip it
-2. Open `Groupa.app` and click **Install** when it asks to install into the Applications folder (or move it there yourself)
-3. Click the Groupa icon in the menu bar
+**Windows 10 / 11**
 
-### Code signing
-Groupa is not code-signed, so a warning may appear the first time you run it.
-- **Windows**: in "Windows protected your PC", click **More info → Run anyway**
-- **macOS**: **System Settings → Privacy & Security → Open Anyway**
+1. Download `Groupa_vX.Y.Z_Windows.zip` and extract it to a folder of your choice.
+2. Drag `Groupa.exe` onto the taskbar to pin it.
+3. Click the icon on the taskbar.
 
-Release files are built only by GitHub Actions ([release.yml](.github/workflows/release.yml)) from the source in this repository.
+**macOS 13 or later**
 
-## Usage
-- **Add and arrange apps**: **Group Settings** at the bottom of the popup (on Windows you can also drop files in)
-- **Hotkey, theme, language**: **Preferences** at the bottom of the popup
-- **Close**: `Esc` or click outside the popup
+1. Download `Groupa_vX.Y.Z_macOS.zip` and extract it.
+2. Open `Groupa.app` and choose **Install** when it asks to move itself to the Applications folder.
+3. Click the Groupa icon in the menu bar.
+
+**On first run**
+
+- Groupa is not code-signed, so a warning may appear.
+  - Windows: in the "Windows protected your PC" window, choose **More info → Run anyway**
+  - macOS: **System Settings → Privacy & Security → Open Anyway**
+- The Windows version needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0). On a PC without it, a prompt to install it appears.
+- Release files are built only by GitHub Actions ([release.yml](.github/workflows/release.yml)) from the source in this repository.
+
+## Keyboard
+
+These keys work while the popup is open.
 
 | Key | Action |
 | --- | --- |
-| `1` – `9` | Launch the 1st–9th app (the number on the right of the popup) |
+| `1` – `9` | Launch the 1st to 9th app |
 | `↑` `↓` / `Enter` | Move / launch |
-| `←` `→` | Switch group |
+| `←` `→` | Switch groups |
 | `Ctrl+Z` | Bring back the item you just removed |
-| Type | Find apps by name in every group. `Enter` launches the top result, `Esc` clears the search |
+| Typing | Search every group by name. `Enter` launches the top result |
+| `Esc` | Clear the search, close the popup |
 
-## Updates
+To add or arrange apps, open **Group Settings** at the bottom of the popup. For the hotkey, theme and language, open **Preferences**.
+
+## More
+
+Frequently asked questions are on the [website](https://oh-jongjin.github.io/Groupa/en/#faq).
+
+<details>
+<summary><b>Updates</b></summary>
+
 When a new version is out, an update button appears at the bottom of the popup. You can also check right away with **Check now** in Preferences.
+
 - **Windows**: the button downloads the new version, replaces this one and restarts. Your settings and taskbar pin stay.
 - **macOS**: the button opens the release page. Open the downloaded `Groupa.app` and it asks to replace the Groupa you have with the new version.
+</details>
 
-## Privacy
-Groupa collects no user information. It goes online only to check for and download updates, and only to GitHub (you can turn this off in Preferences). Your settings and app list stay on your computer.
+<details>
+<summary><b>Uninstall</b></summary>
 
-## Uninstall
-1. Turn off **Start with Windows** in Preferences (on macOS, **Open at Login**) and quit Groupa
-2. Delete `Groupa.exe` (on macOS, `Groupa.app`)
-3. To remove your settings too, delete `%LOCALAPPDATA%\Groupa` (on macOS, `~/Library/Application Support/Groupa`)
+1. Turn off **Start with Windows** in Preferences (on macOS, **Open at Login**) and quit Groupa.
+2. Delete `Groupa.exe` (on macOS, `Groupa.app`).
+3. To remove your settings too, delete `%LOCALAPPDATA%\Groupa` (on macOS, `~/Library/Application Support/Groupa`).
+</details>
 
 <details>
 <summary><b>Settings files</b></summary>
@@ -133,4 +158,5 @@ cd macos && swift test
 </details>
 
 ## License
+
 [MIT](LICENSE)
