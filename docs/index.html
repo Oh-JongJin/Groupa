@@ -23,10 +23,15 @@
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:locale:alternate" content="en_US" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0c1017" media="(prefers-color-scheme: dark)" />
 
   <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="assets/site.css" />
+  <script>document.documentElement.classList.add("js");</script>
 
   <script type="application/ld+json">
   {
@@ -47,91 +52,202 @@
     "author": { "@type": "Person", "name": "Oh-JongJin", "url": "https://github.com/Oh-JongJin" }
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Groupa는 무료인가요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "네. Groupa는 MIT 라이선스로 공개된 오픈 소스 프로그램이며 무료입니다. 계정을 만들 필요도, 결제할 것도 없습니다." } },
+      { "@type": "Question", "name": "어떤 운영체제에서 쓸 수 있나요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Windows 10과 11(64비트), macOS 13 이상에서 쓸 수 있습니다. Windows에서는 작업 표시줄의 아이콘에서, macOS에서는 메뉴 막대의 아이콘에서 목록이 뜹니다." } },
+      { "@type": "Question", "name": "처음 실행할 때 경고가 뜹니다. 괜찮은가요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Groupa는 코드 서명이 되어 있지 않아 처음 실행할 때 경고가 뜰 수 있습니다. Windows에서는 'Windows의 PC 보호' 창에서 추가 정보, 실행을 차례로 누르고, macOS에서는 시스템 설정의 개인정보 보호 및 보안에서 그래도 열기를 누릅니다. 릴리스 파일은 공개된 소스로 GitHub Actions에서만 빌드합니다." } },
+      { "@type": "Question", "name": "Windows에서 .NET을 설치하라는 창이 뜹니다.",
+        "acceptedAnswer": { "@type": "Answer", "text": "Windows용 Groupa는 .NET 8 데스크톱 런타임이 필요합니다. PC에 없으면 처음 실행할 때 안내 창이 뜨며, 안내에 따라 Microsoft에서 런타임을 받아 설치한 뒤 Groupa를 다시 실행하면 됩니다. 한 번만 설치하면 됩니다." } },
+      { "@type": "Question", "name": "앱은 어떻게 추가하나요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "팝업 아래의 그룹 설정을 누르고 추가를 누릅니다. 앱, 파일, 폴더, 웹 주소를 등록할 수 있고, Windows에서는 파일을 창에 끌어다 놓아도 됩니다." } },
+      { "@type": "Question", "name": "단축키는 어떻게 정하나요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "팝업 아래의 환경 설정에서 단축키를 켜고 원하는 키 조합을 정합니다. 그 뒤로는 어느 화면에서든 그 단축키로 팝업을 엽니다." } },
+      { "@type": "Question", "name": "업데이트는 어떻게 하나요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "새 버전이 나오면 팝업 아래에 업데이트 버튼이 나타납니다. Windows에서는 버튼을 누르면 내려받아 교체하고 다시 시작합니다. macOS에서는 릴리스 페이지가 열리고, 받은 Groupa.app을 열면 쓰던 Groupa를 새 버전으로 바꿀지 묻습니다." } },
+      { "@type": "Question", "name": "개인정보를 수집하나요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "아니요. Groupa는 사용자 정보를 수집하지 않습니다. 네트워크는 업데이트 확인과 내려받기에만, GitHub로만 연결하며 환경 설정에서 끌 수 있습니다. 설정과 앱 목록은 내 컴퓨터에만 저장됩니다." } },
+      { "@type": "Question", "name": "Groupa를 지우려면 어떻게 하나요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "환경 설정에서 Windows 시작 시 실행(macOS는 로그인 시 열기)을 끄고 Groupa를 종료한 다음, Groupa.exe(macOS는 Groupa.app)를 지웁니다. 설정까지 지우려면 %LOCALAPPDATA%\\Groupa 폴더(macOS는 ~/Library/Application Support/Groupa)를 지웁니다." } },
+      { "@type": "Question", "name": "이름이 비슷한 Groupy나 다른 Groupa 서비스와 같은 건가요?",
+        "acceptedAnswer": { "@type": "Answer", "text": "아니요. 이 페이지의 Groupa는 작업 표시줄에서 쓰는 앱 런처입니다. 창을 탭으로 묶는 Groupy나, 같은 이름을 쓰는 다른 웹 서비스와는 관계가 없는 별개의 프로그램입니다." } }
+    ]
+  }
+  </script>
 </head>
 <body>
-  <div class="wrap">
-    <header class="top">
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
+
+  <header class="nav">
+    <div class="wrap">
       <a class="brand" href="./"><img src="assets/icon-64.png" alt="" width="32" height="32" />Groupa</a>
-      <nav aria-label="바로 가기">
-        <a href="#install">설치</a>
+      <nav class="nav-links" aria-label="바로 가기">
+        <a class="wide" href="#showcase">기능</a>
+        <a class="wide" href="#install">설치</a>
+        <a class="wide" href="#faq">자주 묻는 질문</a>
         <a href="https://github.com/Oh-JongJin/Groupa">GitHub</a>
         <a href="en/" lang="en" hreflang="en">English</a>
       </nav>
-    </header>
+      <a class="btn small" href="#download">내려받기</a>
+    </div>
+  </header>
 
-    <main>
-      <div class="hero">
-        <img src="assets/icon-240.png" alt="Groupa 아이콘" width="120" height="120" />
-        <h1>Groupa</h1>
-        <p class="tagline">자주 쓰는 앱을 작업 표시줄 아이콘 하나에 모아 두는 런처</p>
-        <div class="buttons">
-          <a class="button" data-asset="Windows" href="https://github.com/Oh-JongJin/Groupa/releases/latest">Windows용 내려받기</a>
-          <a class="button secondary" data-asset="macOS" href="https://github.com/Oh-JongJin/Groupa/releases/latest">macOS용 내려받기</a>
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <div class="copy">
+          <h1><small class="eyebrow">Groupa · Windows·macOS용 무료 앱 런처</small> <span>아이콘 하나에,</span> <em>자주 쓰는 앱 전부.</em></h1>
+          <p class="sub">자주 쓰는 앱·파일·폴더·웹 주소를 작업 표시줄 아이콘 하나에 모아 두세요. 누르면 목록이 바로 뜨고, 숫자 키나 이름 검색으로 실행합니다.</p>
+          <div class="buttons">
+            <a class="btn" data-asset="Windows" href="https://github.com/Oh-JongJin/Groupa/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z"/></svg>Windows용 내려받기</a>
+            <a class="btn ghost" data-asset="macOS" href="https://github.com/Oh-JongJin/Groupa/releases/latest">macOS용 내려받기</a>
+          </div>
+          <p class="meta">Windows 10 / 11 · macOS 13 이상 · 무료 · 오픈 소스(MIT)<span hidden> · 최신 버전 <span data-version></span></span></p>
         </div>
-        <p class="meta">Windows 10 / 11 · macOS 13 이상 · 무료 · 오픈 소스(MIT)<span hidden> · 최신 버전 <span data-version></span></span></p>
+        <div class="demo hero-demo" data-demo="launch" role="img" aria-label="움직이는 그림: 작업 표시줄의 Groupa 아이콘을 누르자 앱 목록이 아이콘 위로 튀어 오르고, 목록에서 앱을 누르자 그 앱이 열립니다."></div>
       </div>
+    </div>
 
-      <figure class="demo">
-        <img src="howtouse.gif" alt="작업 표시줄의 Groupa 아이콘을 눌러 앱 목록을 띄우고 앱을 실행하는 모습" width="2276" height="1346" />
-      </figure>
+    <section id="how">
+      <div class="wrap">
+        <header class="head reveal">
+          <h2>한 번 누르면, 바로 실행</h2>
+          <p>작업 표시줄에 아이콘을 여러 개 고정하지 않아도 됩니다.</p>
+        </header>
+        <ol class="steps">
+          <li class="reveal">
+            <h3>아이콘 하나를 고정</h3>
+            <p><code>Groupa.exe</code>를 작업 표시줄에 고정하고, 자주 쓰는 앱을 등록합니다.</p>
+          </li>
+          <li class="reveal">
+            <h3>누르거나 단축키로 열기</h3>
+            <p>아이콘을 누르면 목록이 바로 위에 뜹니다. 단축키를 정해 두면 어느 화면에서든 엽니다.</p>
+          </li>
+          <li class="reveal">
+            <h3>고르면 끝</h3>
+            <p>클릭하거나 숫자 키를 누르면 실행되고, 팝업은 알아서 닫힙니다.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
 
-      <section id="about">
-        <h2>Groupa는 어떤 프로그램인가요?</h2>
-        <p class="lead">Groupa는 자주 쓰는 앱, 파일, 폴더, 웹 주소를 아이콘 하나에 모아 두는 무료 오픈 소스 런처입니다. Windows에서는 작업 표시줄의 아이콘을, macOS에서는 메뉴 막대의 아이콘을 누르면 목록이 바로 뜨고, 숫자 키나 이름 검색으로 실행합니다. 작업 표시줄에 아이콘을 여러 개 고정하지 않아도 됩니다.</p>
-      </section>
+    <section id="showcase">
+      <div class="wrap">
+        <header class="head reveal">
+          <h2>Groupa로 할 수 있는 것들</h2>
+          <p>아래 그림은 실제 동작을 단순하게 그린 것입니다.</p>
+        </header>
+        <div class="show">
+          <article class="reveal">
+            <div class="demo" data-demo="keys" role="img" aria-label="움직이는 그림: Ctrl, Shift, G를 누르자 팝업이 뜨고, 숫자 키를 누르자 그 번호의 앱이 열립니다."></div>
+            <div class="copy">
+              <span class="tag">키보드</span>
+              <h3>단축키로 열고, 숫자로 실행</h3>
+              <p>환경 설정에서 단축키를 켜면 어느 화면에서든 팝업을 엽니다. 목록 오른쪽의 숫자가 곧 실행 키라, <kbd>1</kbd>~<kbd>9</kbd>를 누르면 그 앱이 바로 열립니다.</p>
+            </div>
+          </article>
+          <article class="reveal">
+            <div class="demo" data-demo="search" role="img" aria-label="움직이는 그림: 팝업에서 글자를 입력하자 모든 그룹에서 이름이 맞는 앱만 남고, Enter를 누르자 맨 위 앱이 열립니다."></div>
+            <div class="copy">
+              <span class="tag">검색</span>
+              <h3>입력하면 모든 그룹에서 찾습니다</h3>
+              <p>팝업이 열린 채로 글자를 입력하면 됩니다. 한글은 조합하는 중에도 찾고, 다른 그룹의 앱은 그룹 이름과 함께 보여 줍니다. <kbd>Enter</kbd>를 누르면 맨 위 결과가 실행됩니다.</p>
+            </div>
+          </article>
+          <article class="reveal">
+            <div class="demo" data-demo="groups" role="img" aria-label="움직이는 그림: 방향키를 누를 때마다 업무, 개발, 여가 그룹 탭이 바뀌고 목록이 바뀝니다."></div>
+            <div class="copy">
+              <span class="tag">그룹</span>
+              <h3>업무용, 개발용으로 나눠 두기</h3>
+              <p>앱, 파일, 폴더, 웹 주소를 그룹으로 나눠 등록합니다. 그룹은 탭으로 나타나고 <kbd>←</kbd> <kbd>→</kbd>로 넘깁니다.</p>
+            </div>
+          </article>
+          <article class="reveal">
+            <div class="demo" data-demo="theme" role="img" aria-label="움직이는 그림: 환경 설정에서 다크와 라이트, 한국어와 영어를 고를 때마다 팝업의 색과 글자가 바뀝니다."></div>
+            <div class="copy">
+              <span class="tag">테마 · 언어</span>
+              <h3>다크와 라이트, 한국어와 영어</h3>
+              <p>환경 설정에서 고릅니다. 시스템 설정을 따르게 둘 수도 있습니다.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
 
-      <section id="features">
-        <h2>기능</h2>
+    <section id="features">
+      <div class="wrap">
+        <header class="head reveal">
+          <h2>필요한 건 다 있고, 군더더기는 없이</h2>
+        </header>
         <div class="grid">
-          <div class="card">
-            <h3>아이콘 하나로 열기</h3>
-            <p>작업 표시줄의 Groupa 아이콘을 누르면 앱 목록이 아이콘 바로 위에 뜹니다. macOS에서는 메뉴 막대에서 뜹니다.</p>
+          <div class="card reveal">
+            <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H9l2 2h7.5A1.5 1.5 0 0 1 20 10.5v6a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5z"/></svg></span>
+            <h3>앱·파일·폴더·웹 주소</h3>
+            <p>실행 파일뿐 아니라 문서, 폴더, 웹 주소도 등록합니다. Windows에서는 창에 끌어다 놓아도 됩니다.</p>
           </div>
-          <div class="card">
-            <h3>그룹으로 정리</h3>
-            <p>앱, 파일, 폴더, 웹 주소를 그룹으로 나눠 등록합니다. Windows에서는 파일을 끌어다 놓아도 됩니다.</p>
-          </div>
-          <div class="card">
-            <h3>키보드로 실행</h3>
-            <p>숫자 키 <kbd>1</kbd>~<kbd>9</kbd>, 방향키, <kbd>Enter</kbd>로 실행하고, 글자를 입력하면 모든 그룹에서 이름으로 찾습니다.</p>
-          </div>
-          <div class="card">
+          <div class="card reveal">
+            <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM7.5 10.5h.01M11 10.5h.01M14.5 10.5h.01M8 14h8"/></svg></span>
             <h3>글로벌 단축키</h3>
-            <p>어느 화면에서든 단축키로 팝업을 엽니다. 컴퓨터를 켤 때 함께 시작하게 할 수도 있습니다.</p>
+            <p>원하는 키 조합을 정해 두면 어떤 프로그램을 쓰고 있든 팝업을 엽니다.</p>
           </div>
-          <div class="card">
-            <h3>테마와 언어</h3>
-            <p>다크·라이트 테마와 한국어·영어를 지원하고, 시스템 설정을 따르게 할 수 있습니다.</p>
+          <div class="card reveal">
+            <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7.8 7a7 7 0 1 0 8.4 0"/></svg></span>
+            <h3>컴퓨터를 켤 때 함께 시작</h3>
+            <p>켜 두면 로그인할 때 조용히 시작해, 팝업이 더 빨리 뜹니다.</p>
           </div>
-          <div class="card">
+          <div class="card reveal">
+            <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9L19 9M19 5v4h-4M19 12a7 7 0 0 1-12 4.9L5 15M5 19v-4h4"/></svg></span>
             <h3>업데이트 알림</h3>
-            <p>새 버전이 나오면 팝업에 업데이트 버튼이 나타납니다. Windows에서는 버튼 한 번으로 업데이트합니다.</p>
+            <p>새 버전이 나오면 팝업에 업데이트 버튼이 나타납니다. Windows에서는 버튼 한 번으로 끝납니다.</p>
+          </div>
+          <div class="card reveal">
+            <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.5v5.5c0 4.2-2.9 7.6-7 9-4.1-1.400-7-4.800-7-9V6zM9 12l2.2 2.2L15.5 10"/></svg></span>
+            <h3>수집하는 정보 없음</h3>
+            <p>설정과 앱 목록은 내 컴퓨터에만 저장됩니다. 네트워크는 업데이트 확인에만 쓰고, 끌 수 있습니다.</p>
+          </div>
+          <div class="card reveal">
+            <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4M13.200 6l-2.400 12"/></svg></span>
+            <h3>무료 오픈 소스</h3>
+            <p>MIT 라이선스로 소스를 공개합니다. 릴리스 파일은 공개된 소스로 GitHub Actions에서만 빌드합니다.</p>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section id="install">
-        <h2>설치</h2>
-        <div class="grid">
-          <div class="card">
+    <section id="install">
+      <div class="wrap">
+        <header class="head reveal">
+          <h2>설치는 세 단계</h2>
+          <p>설치 프로그램이 없습니다. 압축을 풀고 실행하면 됩니다.</p>
+        </header>
+        <div class="two">
+          <div class="panel reveal">
             <h3>Windows 10 / 11</h3>
             <ol>
               <li><a data-asset="Windows" href="https://github.com/Oh-JongJin/Groupa/releases/latest">Windows용 zip</a>을 받아 원하는 폴더에 압축을 풉니다.</li>
               <li><code>Groupa.exe</code>를 작업 표시줄로 끌어다 고정합니다.</li>
               <li>작업 표시줄의 아이콘을 누르면 됩니다.</li>
             </ol>
-            <p>설치 과정 없이 exe 파일 하나로 실행됩니다.</p>
+            <a class="btn" data-asset="Windows" href="https://github.com/Oh-JongJin/Groupa/releases/latest">Windows용 내려받기</a>
+            <p class="small-note">.NET 8 데스크톱 런타임이 없는 PC에서는 처음 실행할 때 설치 안내가 뜹니다.</p>
           </div>
-          <div class="card">
+          <div class="panel reveal">
             <h3>macOS 13 이상</h3>
             <ol>
               <li><a data-asset="macOS" href="https://github.com/Oh-JongJin/Groupa/releases/latest">macOS용 zip</a>을 받아 압축을 풉니다.</li>
               <li><code>Groupa.app</code>을 열고, 응용 프로그램 폴더에 설치할지 물으면 <b>설치</b>를 누릅니다.</li>
               <li>메뉴 막대의 Groupa 아이콘을 누르면 됩니다.</li>
             </ol>
+            <a class="btn ghost" data-asset="macOS" href="https://github.com/Oh-JongJin/Groupa/releases/latest">macOS용 내려받기</a>
           </div>
         </div>
-        <div class="note">
+        <div class="note reveal">
           <p><b>처음 실행할 때 경고가 뜰 수 있습니다.</b> Groupa는 코드 서명이 되어 있지 않습니다.</p>
           <ul>
             <li><b>Windows</b>: "Windows의 PC 보호" 창에서 <b>추가 정보 → 실행</b></li>
@@ -139,12 +255,16 @@
           </ul>
           <p>릴리스 파일은 공개된 소스로 GitHub Actions에서만 빌드합니다.</p>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section id="usage">
-        <h2>사용법</h2>
-        <p>앱을 추가하거나 정리하려면 팝업 아래의 <b>그룹 설정</b>을, 단축키·테마·언어를 바꾸려면 <b>환경 설정</b>을 누릅니다.</p>
-        <div class="table-scroll">
+    <section id="usage">
+      <div class="wrap narrow">
+        <header class="head reveal">
+          <h2>키보드만으로 충분합니다</h2>
+          <p>앱을 추가하거나 정리하려면 팝업 아래의 <b>그룹 설정</b>을, 단축키·테마·언어를 바꾸려면 <b>환경 설정</b>을 누릅니다.</p>
+        </header>
+        <div class="table keys-table reveal">
           <table>
             <thead>
               <tr><th scope="col">키</th><th scope="col">동작</th></tr>
@@ -159,15 +279,106 @@
             </tbody>
           </table>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section id="privacy">
-        <h2>개인정보</h2>
-        <p class="lead">Groupa는 사용자 정보를 수집하지 않습니다. 네트워크는 업데이트 확인과 내려받기에만, GitHub로만 연결하며 환경 설정에서 끌 수 있습니다. 설정과 앱 목록은 내 컴퓨터에만 저장됩니다.</p>
-      </section>
-    </main>
+    <section id="faq">
+      <div class="wrap narrow">
+        <header class="head reveal">
+          <h2>자주 묻는 질문</h2>
+        </header>
+        <div class="faq reveal">
+          <details>
+            <summary><h3>Groupa는 무료인가요?</h3></summary>
+            <div class="answer"><p>네. Groupa는 MIT 라이선스로 공개된 오픈 소스 프로그램이며 무료입니다. 계정을 만들 필요도, 결제할 것도 없습니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>어떤 운영체제에서 쓸 수 있나요?</h3></summary>
+            <div class="answer"><p>Windows 10과 11(64비트), macOS 13 이상에서 쓸 수 있습니다. Windows에서는 작업 표시줄의 아이콘에서, macOS에서는 메뉴 막대의 아이콘에서 목록이 뜹니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>처음 실행할 때 경고가 뜹니다. 괜찮은가요?</h3></summary>
+            <div class="answer">
+              <p>Groupa는 코드 서명이 되어 있지 않아 처음 실행할 때 경고가 뜰 수 있습니다.</p>
+              <ul>
+                <li><b>Windows</b>: "Windows의 PC 보호" 창에서 <b>추가 정보 → 실행</b></li>
+                <li><b>macOS</b>: <b>시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기</b></li>
+              </ul>
+              <p>릴리스 파일은 공개된 소스로 GitHub Actions에서만 빌드합니다.</p>
+            </div>
+          </details>
+          <details>
+            <summary><h3>Windows에서 .NET을 설치하라는 창이 뜹니다.</h3></summary>
+            <div class="answer"><p>Windows용 Groupa는 <a href="https://dotnet.microsoft.com/download/dotnet/8.0">.NET 8 데스크톱 런타임</a>이 필요합니다. PC에 없으면 처음 실행할 때 안내 창이 뜨며, 안내에 따라 Microsoft에서 런타임을 받아 설치한 뒤 Groupa를 다시 실행하면 됩니다. 한 번만 설치하면 됩니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>앱은 어떻게 추가하나요?</h3></summary>
+            <div class="answer"><p>팝업 아래의 <b>그룹 설정</b>을 누르고 <b>추가</b>를 누릅니다. 앱, 파일, 폴더, 웹 주소를 등록할 수 있고, Windows에서는 파일을 창에 끌어다 놓아도 됩니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>단축키는 어떻게 정하나요?</h3></summary>
+            <div class="answer"><p>팝업 아래의 <b>환경 설정</b>에서 단축키를 켜고 원하는 키 조합을 정합니다. 그 뒤로는 어느 화면에서든 그 단축키로 팝업을 엽니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>업데이트는 어떻게 하나요?</h3></summary>
+            <div class="answer"><p>새 버전이 나오면 팝업 아래에 업데이트 버튼이 나타납니다. Windows에서는 버튼을 누르면 내려받아 교체하고 다시 시작합니다. macOS에서는 릴리스 페이지가 열리고, 받은 <code>Groupa.app</code>을 열면 쓰던 Groupa를 새 버전으로 바꿀지 묻습니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>개인정보를 수집하나요?</h3></summary>
+            <div class="answer"><p>아니요. Groupa는 사용자 정보를 수집하지 않습니다. 네트워크는 업데이트 확인과 내려받기에만, GitHub로만 연결하며 환경 설정에서 끌 수 있습니다. 설정과 앱 목록은 내 컴퓨터에만 저장됩니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>Groupa를 지우려면 어떻게 하나요?</h3></summary>
+            <div class="answer"><p>환경 설정에서 <b>Windows 시작 시 실행</b>(macOS는 <b>로그인 시 열기</b>)을 끄고 Groupa를 종료한 다음, <code>Groupa.exe</code>(macOS는 <code>Groupa.app</code>)를 지웁니다. 설정까지 지우려면 <code>%LOCALAPPDATA%\Groupa</code> 폴더(macOS는 <code>~/Library/Application Support/Groupa</code>)를 지웁니다.</p></div>
+          </details>
+          <details>
+            <summary><h3>이름이 비슷한 Groupy나 다른 Groupa 서비스와 같은 건가요?</h3></summary>
+            <div class="answer"><p>아니요. 이 페이지의 Groupa는 작업 표시줄에서 쓰는 앱 런처입니다. 창을 탭으로 묶는 Groupy나, 같은 이름을 쓰는 다른 웹 서비스와는 관계가 없는 별개의 프로그램입니다.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
 
-    <footer>
+    <section id="specs">
+      <div class="wrap narrow">
+        <header class="head reveal">
+          <h2>한눈에 보기</h2>
+        </header>
+        <div class="table reveal">
+          <table>
+            <tbody>
+              <tr><th scope="row">가격</th><td>무료</td></tr>
+              <tr><th scope="row">라이선스</th><td>MIT (오픈 소스)</td></tr>
+              <tr><th scope="row">운영체제</th><td>Windows 10 / 11 (64비트), macOS 13 이상</td></tr>
+              <tr><th scope="row">언어</th><td>한국어, 영어</td></tr>
+              <tr><th scope="row">설치</th><td>zip을 풀어 실행 (설치 프로그램 없음)</td></tr>
+              <tr><th scope="row">네트워크</th><td>업데이트 확인과 내려받기에만 사용, 끌 수 있음</td></tr>
+              <tr hidden><th scope="row">최신 버전</th><td data-version></td></tr>
+              <tr><th scope="row">소스 코드</th><td><a href="https://github.com/Oh-JongJin/Groupa">github.com/Oh-JongJin/Groupa</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <div class="cta reveal">
+          <img src="assets/icon-240.png" alt="" width="84" height="84" />
+          <h2>작업 표시줄을 가볍게</h2>
+          <p>아이콘 하나만 남기고, 나머지는 Groupa에 넣어 두세요.</p>
+          <div class="buttons">
+            <a class="btn" data-asset="Windows" href="https://github.com/Oh-JongJin/Groupa/releases/latest">Windows용 내려받기</a>
+            <a class="btn ghost" data-asset="macOS" href="https://github.com/Oh-JongJin/Groupa/releases/latest">macOS용 내려받기</a>
+          </div>
+          <p class="meta">Windows 10 / 11 · macOS 13 이상 · 무료 · 오픈 소스(MIT)</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
       <div class="links">
         <a href="https://github.com/Oh-JongJin/Groupa">GitHub 저장소</a>
         <a href="https://github.com/Oh-JongJin/Groupa/releases">릴리스 내역</a>
@@ -175,8 +386,8 @@
         <a href="https://github.com/Oh-JongJin/Groupa/issues">문제 알리기</a>
       </div>
       <p>Groupa는 <a href="https://github.com/Oh-JongJin/Groupa/blob/main/LICENSE">MIT 라이선스</a>로 공개된 오픈 소스 프로그램입니다.</p>
-    </footer>
-  </div>
+    </div>
+  </footer>
   <script src="assets/site.js" defer></script>
 </body>
 </html>
