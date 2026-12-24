@@ -205,6 +205,12 @@ public static class WindowPositioner
         return null;
     }
 
+    /// <summary>
+    /// The side the last calculated position has the taskbar on, as a step from the popup towards it:
+    /// the popup comes up from there and drops back that way. At the mouse cursor: from below.
+    /// </summary>
+    public static (int X, int Y) TowardsTaskbar { get; private set; } = (0, 1);
+
     public static (double Left, double Top) CalculatePosition(Window window)
     {
         if (_startupCursorPos.x == 0 && _startupCursorPos.y == 0)
@@ -225,7 +231,10 @@ public static class WindowPositioner
 
         // "At mouse cursor" preference (not for taskbar/tray clicks, which always anchor to the button)
         if (!_openedFromTaskbar && PreferencesHelper.Load().PopupPosition == "cursor")
+        {
+            TowardsTaskbar = (0, 1);
             return CalculateCursorPosition(winWidth, winHeight, dpiX, dpiY);
+        }
 
         // Anchor: our taskbar button wherever it is (with several monitors the taskbar may be on another
         // one than the cursor, e.g. hotkey pressed on a monitor without a taskbar). Not pinned, there is
@@ -301,6 +310,14 @@ public static class WindowPositioner
             iconCenterX = workLeft + workWidth / 2.0;
         else
             iconCenterX = _startupCursorPos.x / dpiX; // cursor's monitor has a taskbar: cursor X
+
+        TowardsTaskbar = taskbarEdge switch
+        {
+            ABE_TOP => (0, -1),
+            ABE_LEFT => (-1, 0),
+            ABE_RIGHT => (1, 0),
+            _ => (0, 1),
+        };
 
         double left = iconCenterX - (winWidth / 2.0);
         double top;

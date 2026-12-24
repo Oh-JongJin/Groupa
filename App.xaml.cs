@@ -134,11 +134,14 @@ public partial class App : Application
         // Pre-search taskbar button
         Task.Run(WindowPositioner.RefreshTaskbarButtonCache);
 
-        // Register Jump List asynchronously in background so popup opens instantly
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, (Action)(() =>
+        // Register the Jump List once the popup is up and at rest: it holds the UI thread for ~0.1 s, and
+        // right after the first frame that would freeze the popup on its way in
+        _jumpListTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background)
         {
-            RegisterJumpList();
-        }));
+            Interval = TimeSpan.FromMilliseconds(500)
+        };
+        _jumpListTimer.Tick += (_, _) => RegisterStartupJumpList();
+        _jumpListTimer.Start();
 
         if (BackgroundMode)
         {
@@ -222,8 +225,20 @@ public partial class App : Application
     /// </summary>
     public async void ShutdownWhenReady()
     {
+        RegisterStartupJumpList(); // the popup was closed before the timer got to it
         try { await UpdateChecker.WaitForRunningCheckAsync(TimeSpan.FromSeconds(10)); } catch { }
         Shutdown();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _jumpListTimer;
+
+    /// <summary>The Jump List registration of this start, if it is still to be done.</summary>
+    private void RegisterStartupJumpList()
+    {
+        if (_jumpListTimer == null) return;
+        _jumpListTimer.Stop();
+        _jumpListTimer = null;
+        RegisterJumpList();
     }
 
     /// <summary>Popup "Update" button: download the cached newer release, swap the exe and restart.</summary>
@@ -298,10 +313,16 @@ public partial class App : Application
     public async void ShowPopup(PopupTrigger trigger)
     {
         // If popup is already open, toggle it closed
-        if (_activePopup != null && _activePopup.IsLoaded)
+        if (_activePopup is { IsLoaded: true } open)
         {
-            _activePopup.SafeClose();
-            return;
+            if (!open.IsHiding)
+            {
+                open.SafeClose();
+                return;
+            }
+            // Asked for again while it is still dropping away: that one is gone now, a new one opens
+            open.SafeClose(animate: false);
+            if (!BackgroundMode) return; // the process ends with its popup
         }
 
         // Clicking our taskbar button while the popup is open first closes it (focus loss), then the
@@ -568,7 +589,7 @@ public partial class App : Application
         if (!ok)
         {
             var hotkeyText = HotkeyHelper.FormatHotkey(prefs.HotkeyModifiers, prefs.HotkeyKey);
-            _balloonClick = () => { _activePopup?.SafeClose(); OpenPreferencesDialog(); };
+            _balloonClick = () => { _activePopup?.SafeClose(animate: false); OpenPreferencesDialog(); };
             _trayIcon.ShowBalloonTip(10000, "Groupa",
                 string.Format(Strings.Get("HotkeyFailedNotice"), hotkeyText),
                 System.Windows.Forms.ToolTipIcon.Warning);
@@ -653,9 +674,9 @@ public partial class App : Application
                 Action? action = index switch
                 {
                     0 => () => ShowPopup(PopupTrigger.Signal),
-                    1 => () => { _activePopup?.SafeClose(); ClearCachesAndNotify(); },
-                    2 => () => { _activePopup?.SafeClose(); OpenSettingsDialog(); },
-                    3 => () => { _activePopup?.SafeClose(); OpenPreferencesDialog(); },
+                    1 => () => { _activePopup?.SafeClose(animate: false); ClearCachesAndNotify(); },
+                    2 => () => { _activePopup?.SafeClose(animate: false); OpenSettingsDialog(); },
+                    3 => () => { _activePopup?.SafeClose(animate: false); OpenPreferencesDialog(); },
                     _ => null
                 };
                 if (action != null)
@@ -830,11 +851,11 @@ public partial class App : Application
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add(Strings.Get("EditorTitle"), null, (s, e) =>
         {
-            Dispatcher.BeginInvoke(() => { _activePopup?.SafeClose(); OpenSettingsDialog(); });
+            Dispatcher.BeginInvoke(() => { _activePopup?.SafeClose(animate: false); OpenSettingsDialog(); });
         });
         menu.Items.Add(Strings.Get("Preferences"), null, (s, e) =>
         {
-            Dispatcher.BeginInvoke(() => { _activePopup?.SafeClose(); OpenPreferencesDialog(); });
+            Dispatcher.BeginInvoke(() => { _activePopup?.SafeClose(animate: false); OpenPreferencesDialog(); });
         });
         menu.Items.Add("-");
         menu.Items.Add(Strings.Get("Close"), null, (s, e) =>

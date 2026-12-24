@@ -129,12 +129,23 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         // After the first frame, not before: the first time a text box gets the focus in a process, the
         // text input services (input methods) start up, which takes ~100 ms. The popup must not wait for it.
-        ContentRendered += (_, _) => FocusSearchBox();
+        // With the motion on, that start-up would freeze it half way: there the focus comes once the popup
+        // is at rest (EndMotion). A key pressed before that takes the focus there itself (OnPreviewKeyDown).
+        ContentRendered += (_, _) =>
+        {
+            StartShowMotion();
+            if (_motion != Motion.Showing || _textInputStarted) FocusSearchBox();
+        };
         Deactivated += MainWindow_Deactivated;
         Closing += (s, e) =>
         {
             _isClosing = true;
             Deactivated -= MainWindow_Deactivated;
+        };
+        Closed += (_, _) =>
+        {
+            _motion = Motion.None;
+            StopFrames();
         };
         SizeChanged += MainWindow_SizeChanged;
     }
@@ -149,8 +160,8 @@ public partial class MainWindow : Window
         if (_anchored)
         {
             // Keep bottom fixed, grow upward
-            Top = _bottomAnchorY - ActualHeight;
-            Left = _iconCenterX - (ActualWidth / 2.0);
+            double top = _bottomAnchorY - ActualHeight;
+            double left = _iconCenterX - (ActualWidth / 2.0);
 
             // Clamp left to current monitor work area
             var workArea = WindowPositioner.GetCurrentMonitorWorkArea();
@@ -158,9 +169,11 @@ public partial class MainWindow : Window
             double dpiX = src?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
             double workLeft = workArea.Left / dpiX;
             double workWidth = workArea.Width / dpiX;
-            if (Left < workLeft + 8) Left = workLeft + 8;
-            if (Left + ActualWidth > workLeft + workWidth - 8)
-                Left = workLeft + workWidth - ActualWidth - 8;
+            if (left < workLeft + 8) left = workLeft + 8;
+            if (left + ActualWidth > workLeft + workWidth - 8)
+                left = workLeft + workWidth - ActualWidth - 8;
+
+            PlaceAt(left, top);
         }
     }
 
@@ -356,6 +369,7 @@ public partial class MainWindow : Window
         _handlePrepared = true;
 
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+        _hwnd = hwnd;
         System.Windows.Interop.HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
         DwmHelper.EnableMica(this);
     }
@@ -370,12 +384,17 @@ public partial class MainWindow : Window
     /// </summary>
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (WindowOpacity.KeepLayered(msg, wParam, lParam, _layered))
+        {
+            handled = true;
+            return IntPtr.Zero;
+        }
         if (msg == WM_SYSCOMMAND && (wParam.ToInt64() & 0xFFF0) == SC_MINIMIZE)
         {
             handled = true;
             // No relaunch/signal follows this click, so the deactivation must not arm the signal swallow
             _closingByTaskbarToggle = true;
-            Dispatcher.BeginInvoke(SafeClose);
+            Dispatcher.BeginInvoke(() => SafeClose());
         }
         return IntPtr.Zero;
     }
@@ -388,6 +407,7 @@ public partial class MainWindow : Window
         // checking the pins (~80 ms of shortcut resolving) would add to every launch.
         ShowInTaskbar = !App.BackgroundMode || TaskbarPin.IsPinned();
         PrepareHandle();
+        PrepareShowMotion();
         Show();
         Activate();
     }
@@ -398,8 +418,8 @@ public partial class MainWindow : Window
         UpdateLayout();
 
         var (left, top) = WindowPositioner.CalculatePosition(this);
-        Left = left;
-        Top = top;
+        _towardsTaskbar = WindowPositioner.TowardsTaskbar;
+        PlaceAt(left, top);
 
         // Lock the height to the first group's rendered size, then switch to Width-only auto sizing
         if (!_initialHeightLocked)
@@ -431,13 +451,30 @@ public partial class MainWindow : Window
     /// </summary>
     public Task<bool>? OwnButtonClickCheck { get; private set; }
 
-    public void SafeClose()
+    /// <param name="animate">
+    /// False where something else opens right after (a dialog, the popup again): no closing motion, and
+    /// one already on screen is cut short.
+    /// </param>
+    public void SafeClose(bool animate = true)
     {
-
-        if (_isClosing) return;
+        if (_isClosing)
+        {
+            if (!animate && IsHiding) EndMotion();
+            return;
+        }
         _isClosing = true;
 
         Deactivated -= MainWindow_Deactivated;
+
+        // The popup drops away first; FinishClose follows when it is gone
+        if (animate && StartHideMotion()) return;
+        FinishClose();
+    }
+
+    private void FinishClose()
+    {
+        _motion = Motion.None;
+        StopFrames();
 
         try
         {
@@ -643,6 +680,13 @@ public partial class MainWindow : Window
         base.OnPreviewKeyDown(e);
         if (e.Handled) return;
 
+        if (_isClosing)
+        {
+            // On its way out: a key must not start an app from a popup that is as good as gone
+            e.Handled = true;
+            return;
+        }
+
         var mods = Keyboard.Modifiers;
         var key = e.Key;
 
@@ -838,9 +882,14 @@ public partial class MainWindow : Window
 
     private bool IsSearching => _searchResults != null;
 
+    /// <summary>A text box had the focus in this process before: the text input services are running.</summary>
+    private static bool _textInputStarted;
+
     private void FocusSearchBox()
     {
+        if (_isClosing) return;
         if (!SearchBox.IsKeyboardFocused) SearchBox.Focus();
+        _textInputStarted = true;
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateSearch(selectFirst: true);
