@@ -25,20 +25,7 @@
     })
     .catch(function () {});
 
-  // === Sections fade in as they are reached ===
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  if ("IntersectionObserver" in window && !reduceMotion.matches) {
-    var revealer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("in");
-        revealer.unobserve(entry.target);
-      });
-    }, { rootMargin: "0px 0px -8% 0px" });
-    document.querySelectorAll(".reveal").forEach(function (el) { revealer.observe(el); });
-  } else {
-    document.querySelectorAll(".reveal").forEach(function (el) { el.classList.add("in"); });
-  }
 
   // === Demos ===
   // Drawn, not recorded: a simplified desktop and the Groupa popup, played by the small scripts below.
@@ -170,45 +157,58 @@
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
+  /** How big a stage is drawn (it is then scaled to its container). Narrow containers get a narrow stage. */
+  function stageSize(root, hero) {
+    var width = root.clientWidth;
+    if (hero) return width < 620 ? { w: 420, h: 470, narrow: true, hero: true } : { w: 860, h: 440, narrow: false, hero: true };
+    return width < 440 ? { w: 420, h: 470, narrow: true, hero: false } : { w: 560, h: 420, narrow: false, hero: false };
+  }
+
   /**
    * A stage: wallpaper, an app window, the popup, the taskbar, key caps and a mouse pointer.
-   * Laid out at a fixed size (options.w × options.h) and scaled to its container.
+   * Laid out at a fixed size and scaled to its container.
    */
   function buildStage(root, options) {
+    var size = options.size;
     var theme = options.theme || pageTheme();
+    var lang = options.lang || PAGE_LANG;
     var taskbar = options.taskbar === false ? "" :
       '<div class="tb"><i class="tb-start"></i><i class="tb-find"></i><i class="tb-app a"></i><i class="tb-app b"></i>' +
       '<i class="tb-app c"></i><span class="tb-groupa"><img src="' + ASSETS + 'icon-64.png" alt="" width="26" height="26"></span></div>';
+    var classes = "stage" + (taskbar ? "" : " no-tb") + (size.narrow ? " narrow" : "") + (options.live ? " live" : "");
+    root.style.aspectRatio = size.w + " / " + size.h;
     root.innerHTML =
-      '<div class="stage' + (taskbar ? "" : " no-tb") + '" data-theme="' + theme + '" style="width:' + options.w + "px;height:" + options.h + 'px">' +
+      '<div class="' + classes + '" data-theme="' + theme + '" style="width:' + size.w + "px;height:" + size.h + 'px">' +
       (options.extra || "") +
       '<div class="win"><div class="win-bar"><span class="win-ico"></span><b class="win-title"></b><i></i><i></i><i></i></div>' +
       '<div class="win-body"><u></u><u></u><u></u><u></u><u></u></div></div>' +
-      popupHtml({ lang: options.lang || PAGE_LANG, theme: theme, tabs: !!options.tabs, group: options.group || 0, open: !!options.open }) +
-      taskbar + '<div class="keys"></div>' + (options.cursor ? CURSOR : "") + "</div>";
+      popupHtml({ lang: lang, theme: theme, tabs: !!options.tabs, group: options.group || 0, open: !!options.open }) +
+      taskbar + '<div class="keys"></div>' + (options.cursor ? CURSOR : "") +
+      (options.live ? '<input class="st-input" tabindex="-1" aria-hidden="true" autocomplete="off" autocapitalize="off" spellcheck="false">' : "") +
+      "</div>";
 
     var stage = root.firstChild;
     var refs = {
-      root: root, stage: stage, options: options, lang: options.lang || PAGE_LANG, group: options.group || 0,
+      root: root, stage: stage, size: size, lang: lang, group: options.group || 0,
       gp: stage.querySelector(".gp"), list: stage.querySelector(".gp-list"),
       win: stage.querySelector(".win"), keys: stage.querySelector(".keys"),
-      cursor: stage.querySelector(".cursor"), groupa: stage.querySelector(".tb-groupa")
+      cursor: stage.querySelector(".cursor"), groupa: stage.querySelector(".tb-groupa"),
+      input: stage.querySelector(".st-input")
     };
     fit(refs);
 
-    // The popup sits above Groupa's taskbar button (or in the middle of a stage without a taskbar)
-    var centre = refs.groupa ? place(refs, refs.groupa).x + refs.groupa.offsetWidth / 2 : (options.popupCentre || options.w / 2);
-    var left = Math.max(12, Math.min(options.w - refs.gp.offsetWidth - 12, centre - refs.gp.offsetWidth / 2));
+    // The popup sits above Groupa's taskbar button (or where a stage without a taskbar wants it)
+    var centre = refs.groupa ? place(refs, refs.groupa).x + refs.groupa.offsetWidth / 2 : (options.popupCentre || size.w / 2);
+    var left = Math.max(12, Math.min(size.w - refs.gp.offsetWidth - 12, centre - refs.gp.offsetWidth / 2));
     refs.gp.style.left = left + "px";
-    // Key caps go beside the popup, not over it
-    if (refs.groupa) refs.keys.style.width = left + "px";
+    // Key caps go beside the popup (a narrow stage has them above it)
+    if (refs.groupa && !size.narrow) refs.keys.style.width = left + "px";
     if (options.open && refs.groupa) refs.groupa.classList.add("on");
     return refs;
   }
 
   function fit(refs) {
-    var scale = refs.root.clientWidth / refs.options.w;
-    refs.stage.style.transform = "scale(" + scale + ")";
+    refs.stage.style.transform = "scale(" + refs.root.clientWidth / refs.size.w + ")";
   }
 
   /** Top-left corner of an element inside the stage, in the stage's own (unscaled) pixels. */
@@ -223,6 +223,7 @@
   }
 
   function rows(refs) { return refs.list.querySelectorAll(".gp-row"); }
+  function isOpen(refs) { return refs.gp.classList.contains("open"); }
 
   function openPopup(refs, open) {
     refs.gp.classList.toggle("open", open);
@@ -251,45 +252,66 @@
   function moveCursor(refs, x, y, instantly) {
     if (instantly) refs.cursor.style.transition = "none";
     refs.cursor.style.transform = "translate(" + x + "px," + y + "px)";
-    if (instantly) { void refs.cursor.offsetWidth; refs.cursor.style.transition = ""; }
+    if (instantly) { refs.cursor.getBoundingClientRect(); refs.cursor.style.transition = ""; } // (an SVG element has no offsetWidth)
   }
 
-  function setSearch(refs, query, currentGroup) {
-    var searching = query.length > 0;
+  function setSearch(refs, query) {
+    var searching = query.trim().length > 0;
     refs.gp.classList.toggle("searching", searching);
     refs.gp.querySelector(".gp-query").textContent = query;
-    var items = searching ? findApps(query, currentGroup, refs.lang) : GROUPS[currentGroup].apps;
+    var items = searching ? findApps(query.trim(), refs.group, refs.lang) : GROUPS[refs.group].apps;
     refs.list.innerHTML = rowsHtml(items, refs.lang, searching);
     if (searching && items.length) rows(refs)[0].classList.add("sel");
     return items;
   }
 
-  function showGroup(refs, index, direction) {
+  /** @param fromKeyboard switching groups from the keyboard highlights the first app; a click on a tab does not */
+  function showGroup(refs, index, direction, fromKeyboard) {
     refs.group = index;
     refs.gp.querySelectorAll(".gp-tab").forEach(function (tab, i) { tab.classList.toggle("on", i === index); });
     refs.list.innerHTML = rowsHtml(GROUPS[index].apps, refs.lang, false);
     refs.list.classList.remove("from-left", "from-right");
     void refs.list.offsetWidth;
-    refs.list.classList.add(direction < 0 ? "from-left" : "from-right");
-    rows(refs)[0].classList.add("sel"); // switching groups from the keyboard highlights the first app
+    if (direction) refs.list.classList.add(direction < 0 ? "from-left" : "from-right");
+    if (fromKeyboard) rows(refs)[0].classList.add("sel");
+  }
+
+  function setTheme(refs, theme) {
+    refs.stage.setAttribute("data-theme", theme);
+    refs.gp.setAttribute("data-theme", theme);
+  }
+  function setLanguage(refs, lang) {
+    refs.lang = lang;
+    refs.gp.querySelectorAll(".gp-tab").forEach(function (tab, i) { tab.textContent = TEXT[lang].groups[GROUPS[i].key]; });
+    var head = refs.gp.querySelector(".gp-head");
+    if (head) head.textContent = TEXT[lang].groupa;
+    refs.gp.querySelector(".gp-settings").textContent = TEXT[lang].settings;
+    refs.gp.querySelector(".gp-prefs").textContent = TEXT[lang].prefs;
+    refs.list.innerHTML = rowsHtml(GROUPS[refs.group].apps, lang, false);
+  }
+
+  async function click(refs, step) {
+    refs.cursor.classList.add("down");
+    await step(130);
+    refs.cursor.classList.remove("down");
   }
 
   // --- Scenes ---
   // setup(root, poster) builds the stage (poster: the still picture shown without motion);
   // play(refs, step) runs once through; the player repeats it while the demo is on screen.
 
-  var launchRound = 0;
+  var round = 0;
   var SCENES = {
-    // Hero: click the taskbar button, the popup pops up, click an app, it opens
+    // Click the taskbar button, the popup comes up, click an app, it opens
     launch: {
       setup: function (root, poster) {
-        var refs = buildStage(root, { w: 640, h: 430, cursor: true, open: poster });
+        var refs = buildStage(root, { size: stageSize(root, true), tabs: true, cursor: true, open: poster });
         if (poster) { rows(refs)[1].classList.add("hover"); pointAt(refs, rows(refs)[1], 0.62, 0.6); }
-        else moveCursor(refs, 470, 150, true);
+        else moveCursor(refs, refs.size.w * 0.28, refs.size.h * 0.34, true);
         return refs;
       },
       play: async function (refs, step) {
-        var index = [1, 3, 0][launchRound++ % 3];
+        var index = [1, 3, 0][round++ % 3];
         await step(700);
         pointAt(refs, refs.groupa, 0.5, 0.55);
         await step(750);
@@ -307,7 +329,7 @@
         openPopup(refs, false);
         await step(200);
         openWindow(refs, row.getAttribute("data-app"));
-        moveCursor(refs, 470, 150);
+        moveCursor(refs, refs.size.w * 0.28, refs.size.h * 0.34);
         await step(1900);
         openWindow(refs, null);
         await step(650);
@@ -317,12 +339,12 @@
     // Hotkey from anywhere, then a number key
     keys: {
       setup: function (root, poster) {
-        var refs = buildStage(root, { w: 520, h: 400, open: poster });
+        var refs = buildStage(root, { size: stageSize(root), open: poster });
         if (poster) { showKeys(refs, ["3"]); rows(refs)[2].classList.add("sel"); }
         return refs;
       },
       play: async function (refs, step) {
-        var index = [2, 0, 4][launchRound++ % 3];
+        var index = [2, 0, 4][round++ % 3];
         await step(600);
         showKeys(refs, ["Ctrl", "Shift", "G"]);
         await step(380);
@@ -350,8 +372,8 @@
     // Type: every group is searched, results from other groups carry the group's name
     search: {
       setup: function (root, poster) {
-        var refs = buildStage(root, { w: 520, h: 400, tabs: true, open: true });
-        if (poster) setSearch(refs, TEXT[refs.lang].typing[1], 0);
+        var refs = buildStage(root, { size: stageSize(root), tabs: true, open: true });
+        if (poster) setSearch(refs, TEXT[refs.lang].typing[1]);
         return refs;
       },
       play: async function (refs, step) {
@@ -359,7 +381,7 @@
         var items = [];
         await step(900);
         for (var i = 0; i < frames.length; i++) {
-          items = setSearch(refs, frames[i], 0);
+          items = setSearch(refs, frames[i]);
           await step(i === 1 ? 900 : 360);
         }
         await step(500);
@@ -374,17 +396,14 @@
         openWindow(refs, items[0].key);
         await step(1700);
         openWindow(refs, null);
-        await step(500);
-        setSearch(refs, "", 0);
-        openPopup(refs, true);
-        await step(500);
+        await step(600);
       }
     },
 
     // Groups: tabs, switched with the arrow keys
     groups: {
       setup: function (root) {
-        return buildStage(root, { w: 520, h: 400, tabs: true, open: true });
+        return buildStage(root, { size: stageSize(root), tabs: true, open: true });
       },
       play: async function (refs, step) {
         var moves = [1, 1, -1, -1];
@@ -393,7 +412,7 @@
           showKeys(refs, [moves[i] > 0 ? "→" : "←"]);
           await step(360);
           refs.keys.classList.add("down");
-          showGroup(refs, refs.group + moves[i], moves[i]);
+          showGroup(refs, refs.group + moves[i], moves[i], true);
           await step(420);
           showKeys(refs, null);
           await step(1000);
@@ -405,15 +424,16 @@
     theme: {
       setup: function (root) {
         var text = TEXT[PAGE_LANG];
-        var other = PAGE_LANG === "ko" ? "English" : "한국어";
+        var size = stageSize(root);
         var own = PAGE_LANG === "ko" ? "한국어" : "English";
+        var other = PAGE_LANG === "ko" ? "English" : "한국어";
         var refs = buildStage(root, {
-          w: 520, h: 400, taskbar: false, cursor: true, open: true, theme: "light", popupCentre: 368,
+          size: size, taskbar: false, cursor: true, open: true, theme: "light", popupCentre: size.narrow ? size.w / 2 : 398,
           extra: '<div class="prefs"><div><span>' + text.theme + '</span><p class="seg" data-seg="theme"><b class="on">' + text.light +
             "</b><b>" + text.dark + '</b></p></div><div><span>' + text.language + '</span><p class="seg" data-seg="lang"><b class="on">' +
             own + "</b><b>" + other + "</b></p></div></div>"
         });
-        moveCursor(refs, 150, 300, true);
+        moveCursor(refs, size.narrow ? 40 : 150, size.narrow ? 150 : 330, true);
         return refs;
       },
       play: async function (refs, step) {
@@ -441,36 +461,16 @@
     }
   };
 
-  function setTheme(refs, theme) {
-    refs.stage.setAttribute("data-theme", theme);
-    refs.gp.setAttribute("data-theme", theme);
-  }
-  function setLanguage(refs, lang) {
-    refs.lang = lang;
-    refs.gp.querySelectorAll(".gp-tab").forEach(function (tab, i) { tab.textContent = TEXT[lang].groups[GROUPS[i].key]; });
-    var head = refs.gp.querySelector(".gp-head");
-    if (head) head.textContent = TEXT[lang].groupa;
-    refs.gp.querySelector(".gp-settings").textContent = TEXT[lang].settings;
-    refs.gp.querySelector(".gp-prefs").textContent = TEXT[lang].prefs;
-    refs.list.innerHTML = rowsHtml(GROUPS[refs.group].apps, lang, false);
-  }
-
-  async function click(refs, step) {
-    refs.cursor.classList.add("down");
-    await step(130);
-    refs.cursor.classList.remove("down");
-  }
-
   // --- Player ---
+  // Plays the scene pick() names, again and again while the demo is on screen. Shows the scene's still
+  // picture until then, and always with "reduce motion".
   var STOPPED = {};
-  function Player(root) {
-    var scene = SCENES[root.getAttribute("data-demo")];
-    if (!scene) return;
-    var token = null;
-    var refs = scene.setup(root, true); // the still picture, until the demo is reached
+  function Player(root, pick, onRound) {
+    var token = null, held = false, onScreen = false;
+    var refs = SCENES[pick()].setup(root, true);
+    var narrow = refs.size.narrow;
 
-    if ("ResizeObserver" in window) new ResizeObserver(function () { if (refs) fit(refs); }).observe(root);
-    else window.addEventListener("resize", function () { if (refs) fit(refs); });
+    function still() { refs = SCENES[pick()].setup(root, true); narrow = refs.size.narrow; }
 
     async function run() {
       var mine = token = {};
@@ -481,35 +481,201 @@
       }
       try {
         while (token === mine) {
+          var scene = SCENES[pick()];
           refs = scene.setup(root, false);
+          narrow = refs.size.narrow;
           await scene.play(refs, step);
+          if (onRound) onRound();
         }
       } catch (error) {
         if (error !== STOPPED) throw error;
       }
     }
-    function stop() { token = null; }
 
-    function update(visible) {
-      if (reduceMotion.matches || document.hidden) visible = false;
-      if (visible && !token) run();
-      else if (!visible && token) stop();
+    function update() {
+      var play = onScreen && !held && !reduceMotion.matches && !document.hidden;
+      if (play && !token) run();
+      else if (!play && token) token = null;
     }
+    function restart() { token = null; if (!held) { still(); update(); } }
 
-    var onScreen = false;
+    function resized() {
+      if (held) return;
+      // A stage is drawn for a narrow or a wide container: crossing over means drawing it again
+      if (stageSize(root, refs.size.hero).narrow !== narrow) restart();
+      else fit(refs);
+    }
+    if ("ResizeObserver" in window) new ResizeObserver(resized).observe(root);
+    else window.addEventListener("resize", resized);
+
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (entries) {
         onScreen = entries[entries.length - 1].isIntersecting;
-        update(onScreen);
+        update();
       }, { threshold: 0.35 }).observe(root);
     } else {
       onScreen = true;
-      update(true);
+      update();
     }
-    document.addEventListener("visibilitychange", function () { update(onScreen); });
-    var again = function () { stop(); refs = scene.setup(root, true); update(onScreen); };
-    if (reduceMotion.addEventListener) reduceMotion.addEventListener("change", again);
+    document.addEventListener("visibilitychange", update);
+    if (reduceMotion.addEventListener) reduceMotion.addEventListener("change", restart);
+
+    return {
+      restart: restart,
+      hold: function () { held = true; token = null; },
+      release: function () { held = false; still(); update(); }
+    };
   }
 
-  document.querySelectorAll("[data-demo]").forEach(function (root) { Player(root); });
+  // --- The tour: one stage, the visitor (or time) picks what it shows ---
+  document.querySelectorAll("[data-tour]").forEach(function (tour) {
+    var buttons = Array.prototype.slice.call(tour.querySelectorAll("[data-scene]"));
+    var stage = tour.querySelector(".demo");
+    var current = 0, pinned = false;
+
+    function show(index) {
+      current = index;
+      buttons.forEach(function (button, i) { button.setAttribute("aria-pressed", i === index ? "true" : "false"); });
+    }
+    var player = Player(stage, function () { return buttons[current].getAttribute("data-scene"); }, function () {
+      if (!pinned) show((current + 1) % buttons.length); // the next one, unless the visitor chose this one
+    });
+    buttons.forEach(function (button, index) {
+      button.addEventListener("click", function () {
+        pinned = true;
+        show(index);
+        player.restart();
+      });
+    });
+    show(0);
+  });
+
+  // --- The hero: plays by itself until the visitor takes over, then it is theirs to use ---
+  document.querySelectorAll("[data-live]").forEach(function (root) {
+    var player = Player(root, function () { return "launch"; });
+    var refs = null, idle = 0, closing = 0;
+    var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+
+    function touch() {
+      clearTimeout(idle);
+      idle = setTimeout(leave, 25000);
+    }
+    function enter() {
+      player.hold();
+      refs = buildStage(root, { size: stageSize(root, true), tabs: true, open: true, live: true });
+      root.classList.add("is-live");
+      refs.input.addEventListener("keydown", onKey);
+      refs.input.addEventListener("input", function () {
+        touch();
+        if (!isOpen(refs)) { refs.input.value = ""; return; }
+        setSearch(refs, refs.input.value);
+      });
+    }
+    function leave() {
+      clearTimeout(closing);
+      refs = null;
+      root.classList.remove("is-live");
+      player.release();
+    }
+    function focus() {
+      // Not on touch screens: the on-screen keyboard would cover the stage
+      if (finePointer.matches) refs.input.focus({ preventScroll: true });
+    }
+    function clearQuery() {
+      refs.input.value = "";
+      setSearch(refs, "");
+    }
+    function toggle(open) {
+      if (open) openWindow(refs, null);
+      else clearQuery();
+      openPopup(refs, open);
+    }
+    function launch(row) {
+      if (!row) return;
+      var key = row.getAttribute("data-app");
+      row.classList.add("hit");
+      clearTimeout(closing);
+      closing = setTimeout(function () {
+        toggle(false);
+        openWindow(refs, key);
+        closing = setTimeout(function () { if (refs) openWindow(refs, null); }, 2600);
+      }, 170);
+    }
+    function moveSelection(delta) {
+      var list = Array.prototype.slice.call(rows(refs));
+      if (!list.length) return;
+      var at = list.findIndex(function (row) { return row.classList.contains("sel"); });
+      var next = at < 0 ? (delta > 0 ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, at + delta));
+      list.forEach(function (row, i) { row.classList.toggle("sel", i === next); });
+    }
+
+    // The same keys as the app: 1-9, arrows, Enter, Esc, and typing to search
+    function onKey(event) {
+      touch();
+      if (!isOpen(refs)) return;
+      var searching = refs.input.value.trim().length > 0;
+      var key = event.key;
+      if (key === "Escape") {
+        if (refs.input.value.length) clearQuery(); else toggle(false);
+      } else if (key === "ArrowDown" || key === "ArrowUp") {
+        moveSelection(key === "ArrowDown" ? 1 : -1);
+      } else if ((key === "ArrowLeft" || key === "ArrowRight") && !searching) {
+        var delta = key === "ArrowLeft" ? -1 : 1;
+        showGroup(refs, (refs.group + delta + GROUPS.length) % GROUPS.length, delta, true);
+      } else if (key === "Enter") {
+        launch(refs.list.querySelector(".gp-row.sel"));
+      } else if (/^[1-9]$/.test(key) && !searching && !event.isComposing) {
+        launch(rows(refs)[Number(key) - 1]);
+      } else if (key === " " && !searching) {
+        // a search does not start with a space
+      } else {
+        return; // typing: the input event does the search
+      }
+      event.preventDefault();
+    }
+
+    root.addEventListener("click", function (event) {
+      if (!refs) { enter(); touch(); focus(); return; } // the first click takes over: the popup is there, ready
+      touch();
+      var target = event.target;
+      var tab = target.closest(".gp-tab"), row = target.closest(".gp-row");
+      if (target.closest(".win")) openWindow(refs, null);
+      else if (target.closest(".tb-groupa")) toggle(!isOpen(refs));
+      else if (tab && isOpen(refs)) {
+        refs.input.value = "";
+        refs.gp.classList.remove("searching");
+        showGroup(refs, Array.prototype.indexOf.call(tab.parentNode.children, tab), 0, false);
+      }
+      else if (row && isOpen(refs)) launch(row);
+      else if (!target.closest(".gp") && isOpen(refs)) toggle(false); // a click outside closes it, as in the app
+      focus();
+    });
+    if ("ResizeObserver" in window) new ResizeObserver(function () {
+      if (!refs) return;
+      if (stageSize(root, true).narrow !== refs.size.narrow) { enter(); } else fit(refs);
+    }).observe(root);
+  });
+
+  // --- Install: show the visitor's own system first ---
+  document.querySelectorAll("[data-tabs]").forEach(function (tabs) {
+    var buttons = Array.prototype.slice.call(tabs.querySelectorAll("[role=tab]"));
+    function select(index) {
+      buttons.forEach(function (button, i) {
+        button.setAttribute("aria-selected", i === index ? "true" : "false");
+        button.tabIndex = i === index ? 0 : -1;
+        document.getElementById(button.getAttribute("aria-controls")).hidden = i !== index;
+      });
+    }
+    buttons.forEach(function (button, index) {
+      button.addEventListener("click", function () { select(index); });
+      button.addEventListener("keydown", function (event) {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        var next = (index + (event.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length;
+        select(next);
+        buttons[next].focus();
+      });
+    });
+    tabs.hidden = false;
+    select(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 1 : 0);
+  });
 })();
