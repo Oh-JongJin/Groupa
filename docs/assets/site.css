@@ -120,6 +120,12 @@ h1, h2, h3 { margin: 0; font-family: var(--font-display); letter-spacing: -0.015
 .feats dt { font-weight: 600; }
 .feats dd { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
 
+/* Screenshots: the app's own windows, one picture under the other */
+.shots { display: grid; gap: 32px; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.shots figcaption { margin-top: 10px; font-size: 14.5px; color: var(--muted); }
+
 /* Install */
 .os-tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 20px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--line); }
 .os-tabs[hidden] { display: none; }

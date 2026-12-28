@@ -39,6 +39,22 @@
 - **Dark or light, English or Korean**: choose in Preferences, or let Groupa follow your system settings.
 - **No data collected**: your settings and app list stay on your computer. Groupa goes online only to check for and download updates, only to GitHub, and you can turn that off.
 
+## Screenshots
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot_dark.png" />
+    <img src="docs/screenshot_light.png" alt="The Groupa popup on Windows. On the left, groups as tabs and a number key beside each app, with one row picked by keyboard. On the right, a search that lists matches from every group." width="760" />
+  </picture>
+</p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot_settings_dark.png" />
+    <img src="docs/screenshot_settings_light.png" alt="The Group Settings window with the apps of a group, and the Preferences window with theme, language, hotkey and update settings." width="760" />
+  </picture><br />
+  <sub>The Windows app, with a sample list.</sub>
+</p>
+
 ## Install
 
 There is no installer. Download from the [latest release](https://github.com/Oh-JongJin/Groupa/releases/latest), extract and run.
