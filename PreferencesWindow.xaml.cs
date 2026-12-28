@@ -125,7 +125,11 @@ public partial class PreferencesWindow : Window
         };
 
         // Closed while the hotkey box still had the focus
-        Closed += (_, _) => HotkeyHelper.Resume();
+        Closed += (_, _) =>
+        {
+            WinKeyBlocker.Stop();
+            HotkeyHelper.Resume();
+        };
     }
 
     /// <summary>Every text of this window, in the language picked in it.</summary>
@@ -235,10 +239,17 @@ public partial class PreferencesWindow : Window
     {
         HotkeyHelper.Suspend();
         TxtHotkey.Text = T("HotkeyHint");
+        // The Win key would open the Start menu (or Cast, the Explorer…) and take the keyboard away from
+        // the box. Held back for as long as the box is waiting, it only brings up the note about itself.
+        WinKeyBlocker.Start(() => Dispatcher.BeginInvoke(() =>
+        {
+            if (TxtHotkey.IsKeyboardFocused) HotkeyKeyPressed(Key.LWin, ModifierKeys.Windows);
+        }));
     }
 
     private void TxtHotkey_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        WinKeyBlocker.Stop();
         HotkeyHelper.Resume();
         TxtHotkey.Text = HotkeyHelper.FormatHotkey(_hotkeyModifiers, _hotkeyKey);
         if (_hotkeyRejected == NeedsModifier)
@@ -247,8 +258,8 @@ public partial class PreferencesWindow : Window
             _hotkeyRejected = null;
             UpdateHotkeyStatus();
         }
-        // The note about the Win key stays: that key takes the focus away itself (Start, or whatever
-        // Windows opens for the combination), and the note is what there is to read on coming back.
+        // The note about the Win key stays. Where the key could not be held back (WinKeyBlocker), it takes
+        // the focus away itself (Start, or whatever Windows opens), and the note is there on coming back.
     }
 
     private void TxtHotkey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -260,8 +271,9 @@ public partial class PreferencesWindow : Window
             Key.DeadCharProcessed => e.DeadCharProcessedKey,
             _ => e.Key
         };
+        // A Win key held back by WinKeyBlocker is down for the user, but not for the keyboard state
         var modifiers = WithWindowsKey(Keyboard.Modifiers,
-            Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin));
+            WinKeyBlocker.IsWinDown || Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin));
         if (HotkeyKeyPressed(key, modifiers)) e.Handled = true;
     }
 
