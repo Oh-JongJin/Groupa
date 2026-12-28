@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private var appBeforePopup: NSRunningApplication?
     /// Set when the popup is dismissed with nothing chosen (Esc, hotkey or icon again).
     private var returnFocusOnClose = false
+    /// The popup's way in and out (see PopupMotion).
+    private let motion = PopoverMotion()
 
     private var editorWindow: NSWindow?
     private var editorModel: EditorModel?
@@ -211,11 +213,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     private func dismissPopover() {
         guard popover.isShown else { return }
         returnFocusOnClose = true
-        // Without the fade: popoverDidClose, where the keyboard is handed back, would otherwise
-        // arrive only after the animation, at times more than a second later.
+        // Without the system's fade: popoverDidClose, where the keyboard is handed back, would otherwise
+        // arrive only after that animation, at times more than a second later. (The popup's own way out,
+        // when it has one, is short: see popoverShouldClose.)
+        let animates = popover.animates
         popover.animates = false
         popover.performClose(nil)
-        popover.animates = true
+        popover.animates = animates
     }
 
     /// Makes the app that was in front before the popup the active one again.
@@ -244,6 +248,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         checkForUpdate()
         // The menu bar can have a different appearance from the app; follow the app's theme.
         popover.appearance = NSApp.effectiveAppearance
+        // The popup's own motion, or (with "Reduce motion" on) the system's fade as before
+        let moves = PopupMotion.isAllowed
+        popover.animates = !moves
         NSApp.activate(ignoringOtherApps: true)
 
         if atCursor {
@@ -266,12 +273,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             cursorAnchor = anchor
             if let view = anchor.contentView {
                 popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+                if moves { startShowMotion(hangingFrom: view) }
             }
         } else if let button = statusItem.button {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            if moves { startShowMotion(hangingFrom: button) }
         }
         popover.contentViewController?.view.window?.makeKey()
         focusSearchField()
+    }
+
+    /// The popover is on screen and in its place: from here on only what is seen moves.
+    private func startShowMotion(hangingFrom anchor: NSView) {
+        guard popover.isShown, let window = popover.contentViewController?.view.window,
+              let anchorWindow = anchor.window else { return }
+        // Normally below what it hangs from; above it when there was no room below
+        let anchorOnScreen = anchorWindow.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        motion.show(window, hangsFromAbove: anchorOnScreen.midY >= window.frame.midY)
+    }
+
+    /// Every way the popup closes comes through here (Esc, a click elsewhere, an app opened, another
+    /// window of Groupa): it goes on its way out first and is closed at the end of it.
+    func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        !motion.hide { [weak self] in self?.popover.close() }
     }
 
     /// Typing in the popup goes to its search field. True when the field had to be given the focus.
@@ -296,6 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             NSEvent.removeMonitor(popupKeyMonitor)
         }
         popupKeyMonitor = nil
+        motion.reset()
         cursorAnchor?.orderOut(nil)
         model.endDrag() // a drag released outside the list still keeps its new order
 
@@ -316,6 +341,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     /// Mirrors the Windows popup: Up/Down, Enter, 1-9, Left/Right and Ctrl+Tab, Ctrl/Cmd+Z, Esc.
     private func handlePopupKey(_ event: NSEvent) -> Bool {
+        // On its way out the popup is as good as closed: its keys do nothing any more, and those for
+        // another window of Groupa (opened from the popup) are that window's.
+        if motion.isHiding {
+            return event.window === popover.contentViewController?.view.window
+        }
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
 
         if (mods == .command || mods == .control), isUndoKey(event) {
