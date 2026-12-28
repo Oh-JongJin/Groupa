@@ -4,13 +4,27 @@ enum Lang {
     /// "ko" / "en" from preferences, or nil to follow the system.
     static var forced: String?
 
+    /// The languages of this Mac, most wanted first (replaced in tests).
+    static var system: () -> [String] = { Locale.preferredLanguages }
+
     static var isKorean: Bool {
-        (forced ?? Locale.preferredLanguages.first ?? "en").hasPrefix("ko")
+        isKorean(forced)
+    }
+
+    /// For a language as preferences.json names it ("system", "ko", "en"), whatever the app shows now.
+    static func isKorean(_ language: String?) -> Bool {
+        let chosen = language == "system" ? nil : language
+        return (chosen ?? system().first ?? "en").hasPrefix("ko")
     }
 }
 
 func L(_ ko: String, _ en: String) -> String {
     Lang.isKorean ? ko : en
+}
+
+/// The text in a given language: the preferences window shows the language picked in it before it is saved.
+func L(_ ko: String, _ en: String, language: String) -> String {
+    Lang.isKorean(language) ? ko : en
 }
 
 enum Dialogs {
@@ -47,12 +61,14 @@ enum Dialogs {
         alert.runModal()
     }
 
-    static func error(_ message: String) {
+    /// `language`: for the preferences window, which may be showing another language than the app.
+    static func error(_ message: String, language: String? = nil) {
+        let korean = language == nil ? Lang.isKorean : Lang.isKorean(language)
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = L("오류", "Error")
+        alert.messageText = korean ? "오류" : "Error"
         alert.informativeText = message
-        alert.addButton(withTitle: L("확인", "OK"))
+        alert.addButton(withTitle: korean ? "확인" : "OK")
         alert.runModal()
     }
 }

@@ -10,11 +10,30 @@ struct PreferencesView: View {
     let onCancel: () -> Void
     /// Opens the release page of a newer version (as the popup's update row does).
     let onOpenUpdate: (UpdateChecker.Release) -> Void
+    /// Another language was picked (not saved yet): what is outside this view, the window's title, follows.
+    var onLanguageChange: (String) -> Void = { _ in }
 
     /// A newer release, from the last check (automatic or "Check now").
     @State private var update = UpdateChecker.shared.available
     @State private var checkingUpdate = false
-    @State private var updateStatus: String?
+    @State private var updateStatus: UpdateStatus?
+
+    /// What the last "Check now" found. Kept as this and not as its sentence, which depends on the language.
+    private enum UpdateStatus {
+        case available(String), latest, failed
+    }
+
+    /// The window speaks the language picked in it, saved or not. The rest of the app changes on Save.
+    private func T(_ ko: String, _ en: String) -> String {
+        L(ko, en, language: prefs.language)
+    }
+
+    private var language: Binding<String> {
+        Binding(get: { prefs.language }, set: { picked in
+            prefs.language = picked
+            onLanguageChange(picked)
+        })
+    }
 
     private var showsHotkeyProblem: Bool {
         failedHotkey == prefs.hotkeyModifiers + "+" + prefs.hotkeyKey
@@ -27,23 +46,23 @@ struct PreferencesView: View {
         case .none:
             return nil
         case .typing:
-            return String(format: L("이 조합(%@)은 특수 문자 입력에 쓰입니다.\n등록하면 모든 앱에서 이 입력이 막힙니다.",
+            return String(format: T("이 조합(%@)은 특수 문자 입력에 쓰입니다.\n등록하면 모든 앱에서 이 입력이 막힙니다.",
                                     "%@ types a character.\nAs a hotkey it stops doing that in every app."), text)
         case .commonShortcut:
-            return String(format: L("이 조합(%@)은 macOS와 다른 앱에서 널리 쓰는 단축키입니다.\n등록하면 Groupa가 켜져 있는 동안 원래 기능을 쓸 수 없습니다.",
+            return String(format: T("이 조합(%@)은 macOS와 다른 앱에서 널리 쓰는 단축키입니다.\n등록하면 Groupa가 켜져 있는 동안 원래 기능을 쓸 수 없습니다.",
                                     "%@ is a shortcut of macOS or of most apps.\nAs a hotkey it stops working there while Groupa runs."), text)
         }
     }
 
     /// "Check now", "Checking…", or, once a newer release is known, "Download vX.Y.Z".
     private var updateButtonTitle: String {
-        if checkingUpdate { return L("확인 중…", "Checking…") }
-        if let update { return String(format: L("새 버전 v%@ 내려받기", "Download v%@"), update.version) }
-        return L("업데이트 확인", "Check now")
+        if checkingUpdate { return T("확인 중…", "Checking…") }
+        if let update { return String(format: T("새 버전 v%@ 내려받기", "Download v%@"), update.version) }
+        return T("업데이트 확인", "Check now")
     }
 
     private var updateToggle: some View {
-        Toggle(L("업데이트 자동 확인", "Check for updates automatically"), isOn: $prefs.updateCheckEnabled)
+        Toggle(T("업데이트 자동 확인", "Check for updates automatically"), isOn: $prefs.updateCheckEnabled)
             .fixedSize()
     }
 
@@ -67,15 +86,26 @@ struct PreferencesView: View {
             checkingUpdate = false
             update = UpdateChecker.shared.available
             if let update {
-                updateStatus = String(format: L("새 버전(v%@)이 있습니다. 버튼을 누르면 릴리스 페이지가 열립니다.",
-                                                "A new version (v%@) is available. Click the button to open the release page."),
-                                      update.version)
-            } else if answered {
-                updateStatus = L("최신 버전을 사용하고 있습니다.", "You're using the latest version.")
+                updateStatus = .available(update.version)
             } else {
-                updateStatus = L("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.",
-                                 "Could not check for updates. Check your internet connection and try again later.")
+                updateStatus = answered ? .latest : .failed
             }
+        }
+    }
+
+    private var updateStatusText: String? {
+        switch updateStatus {
+        case nil:
+            return nil
+        case .available(let version)?:
+            return String(format: T("새 버전(v%@)이 있습니다. 버튼을 누르면 릴리스 페이지가 열립니다.",
+                                    "A new version (v%@) is available. Click the button to open the release page."),
+                          version)
+        case .latest?:
+            return T("최신 버전을 사용하고 있습니다.", "You're using the latest version.")
+        case .failed?:
+            return T("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.",
+                     "Could not check for updates. Check your internet connection and try again later.")
         }
     }
 
@@ -83,17 +113,17 @@ struct PreferencesView: View {
         VStack(alignment: .leading, spacing: 14) {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
-                    Text(L("테마", "Theme"))
+                    Text(T("테마", "Theme"))
                     Dropdown(selection: $prefs.theme, options: [
-                        ("system", L("시스템 설정", "System")),
-                        ("dark", L("다크", "Dark")),
-                        ("light", L("라이트", "Light")),
+                        ("system", T("시스템 설정", "System")),
+                        ("dark", T("다크", "Dark")),
+                        ("light", T("라이트", "Light")),
                     ])
                 }
                 GridRow {
-                    Text(L("언어", "Language"))
-                    Dropdown(selection: $prefs.language, options: [
-                        ("system", L("시스템 설정", "System")),
+                    Text(T("언어", "Language"))
+                    Dropdown(selection: language, options: [
+                        ("system", T("시스템 설정", "System")),
                         ("ko", "한국어"),
                         ("en", "English"),
                     ])
@@ -102,21 +132,22 @@ struct PreferencesView: View {
 
             Divider()
 
-            Toggle(L("로그인 시 열기", "Open at Login"), isOn: $openAtLogin)
-                .help(L("Mac에 로그인하면 Groupa가 메뉴 막대에 바로 나타납니다.",
+            Toggle(T("로그인 시 열기", "Open at Login"), isOn: $openAtLogin)
+                .help(T("Mac에 로그인하면 Groupa가 메뉴 막대에 바로 나타납니다.",
                         "Groupa appears in the menu bar as soon as you log in."))
 
-            Toggle(L("글로벌 단축키", "Global Hotkey"), isOn: $prefs.hotkeyEnabled)
+            Toggle(T("글로벌 단축키", "Global Hotkey"), isOn: $prefs.hotkeyEnabled)
 
             if prefs.hotkeyEnabled {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                     GridRow(alignment: .firstTextBaseline) {
-                        Text(L("단축키", "Hotkey"))
+                        Text(T("단축키", "Hotkey"))
                         VStack(alignment: .leading, spacing: 6) {
-                            HotkeyRecorder(modifiers: $prefs.hotkeyModifiers, key: $prefs.hotkeyKey)
+                            HotkeyRecorder(modifiers: $prefs.hotkeyModifiers, key: $prefs.hotkeyKey,
+                                           language: prefs.language)
                             if showsHotkeyProblem {
                                 // Right under the hotkey box so it is clear which setting it means
-                                Text(L("이 조합은 단축키로 쓸 수 없습니다.\n단축키 칸을 눌러 다른 조합을 입력하세요.",
+                                Text(T("이 조합은 단축키로 쓸 수 없습니다.\n단축키 칸을 눌러 다른 조합을 입력하세요.",
                                        "This combination can't be used as a hotkey.\nClick the hotkey box and press another one."))
                                     .font(.caption)
                                     .foregroundStyle(.red)
@@ -130,10 +161,10 @@ struct PreferencesView: View {
                         }
                     }
                     GridRow {
-                        Text(L("팝업 위치", "Popup position"))
+                        Text(T("팝업 위치", "Popup position"))
                         Dropdown(selection: $prefs.popupPosition, options: [
-                            ("taskbar", L("메뉴 막대 아이콘 아래", "Below menu bar icon")),
-                            ("cursor", L("마우스 커서 위치", "At mouse cursor")),
+                            ("taskbar", T("메뉴 막대 아이콘 아래", "Below menu bar icon")),
+                            ("cursor", T("마우스 커서 위치", "At mouse cursor")),
                         ])
                     }
                 }
@@ -154,8 +185,8 @@ struct PreferencesView: View {
                         updateButton
                     }
                 }
-                if let updateStatus {
-                    Text(updateStatus)
+                if let updateStatusText {
+                    Text(updateStatusText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -167,9 +198,9 @@ struct PreferencesView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(L("저장", "Save")) { onSave(prefs, openAtLogin) }
+                Button(T("저장", "Save")) { onSave(prefs, openAtLogin) }
                     .keyboardShortcut(.defaultAction)
-                Button(L("취소", "Cancel"), action: onCancel)
+                Button(T("취소", "Cancel"), action: onCancel)
                     .keyboardShortcut(.cancelAction)
             }
             .padding(.top, 6)
@@ -184,6 +215,8 @@ struct PreferencesView: View {
 private struct HotkeyRecorder: View {
     @Binding var modifiers: String
     @Binding var key: String
+    /// The language the preferences window is showing.
+    let language: String
 
     @State private var isRecording = false
     @State private var monitor: Any?
@@ -193,7 +226,7 @@ private struct HotkeyRecorder: View {
             isRecording ? stop() : start()
         } label: {
             Text(isRecording
-                 ? L("원하는 키 조합을 누르세요", "Press the desired key combination")
+                 ? L("원하는 키 조합을 누르세요", "Press the desired key combination", language: language)
                  : Hotkey.format(modifiers: modifiers, key: key))
                 .frame(maxWidth: .infinity)
         }
