@@ -247,7 +247,7 @@ public class PreferencesWindowTests : TempDataTestBase
     }
 
     [Fact]
-    public void TheWindowsKeyCountsAsAModifier()
+    public void TheWindowsKeyIsNotTakenAndTheBoxSaysWhy()
     {
         // WPF leaves it out of Keyboard.Modifiers, so the box adds it from the key's own state
         Assert.Equal(ModifierKeys.Windows, PreferencesWindow.WithWindowsKey(ModifierKeys.None, true));
@@ -259,12 +259,23 @@ public class PreferencesWindowTests : TempDataTestBase
         {
             string Field(string name) => (string)typeof(PreferencesWindow)
                 .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
+            var (modifiers, key) = (Field("_hotkeyModifiers"), Field("_hotkeyKey"));
 
+            // Said as soon as the key itself goes down: Windows may keep the rest (Win+K, Win+E) to itself
+            Assert.True(window.HotkeyKeyPressed(Key.LWin, ModifierKeys.Windows));
+            Assert.Equal(Strings.En["HotkeyNoWinKey"], window.TxtHotkeyError.Text);
+            Assert.Equal(Visibility.Visible, window.TxtHotkeyError.Visibility);
+
+            // With other modifiers too, nothing is taken: not even the combination without Win
             Assert.True(window.HotkeyKeyPressed(Key.K, ModifierKeys.Windows | ModifierKeys.Shift));
-            Assert.Equal("Shift+Win", Field("_hotkeyModifiers"));
-            Assert.Equal("K", Field("_hotkeyKey"));
-            // taken: no "a key on its own" note
-            Assert.DoesNotContain("on its own", window.TxtHotkeyError.Text);
+            Assert.True(window.HotkeyKeyPressed(Key.K, ModifierKeys.Windows | ModifierKeys.Control));
+            Assert.Equal(Strings.En["HotkeyNoWinKey"], window.TxtHotkeyError.Text);
+            Assert.Equal((modifiers, key), (Field("_hotkeyModifiers"), Field("_hotkeyKey")));
+
+            // A combination that is taken ends the note
+            Assert.True(window.HotkeyKeyPressed(Key.K, ModifierKeys.Control | ModifierKeys.Alt));
+            Assert.Equal("Ctrl+Alt", Field("_hotkeyModifiers"));
+            Assert.NotEqual(Strings.En["HotkeyNoWinKey"], window.TxtHotkeyError.Text);
         });
     }
 
