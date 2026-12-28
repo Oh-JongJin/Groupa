@@ -497,7 +497,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                     try ConfigStore.save(newPrefs)
                     self.prefs = newPrefs
                 } catch {
-                    Dialogs.error(error.localizedDescription)
+                    // The window is still up, in the language picked in it
+                    Dialogs.error(error.localizedDescription, language: newPrefs.language)
                 }
                 self.preferencesWindow?.close() // applies the preferences (windowWillClose)
 
@@ -518,7 +519,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 }
             },
             onCancel: { [weak self] in self?.preferencesWindow?.close() },
-            onOpenUpdate: { release in NSWorkspace.shared.open(release.url) })
+            onOpenUpdate: { release in NSWorkspace.shared.open(release.url) },
+            // Only this window follows the language picked in it; the rest of the app changes on Save.
+            onLanguageChange: { [weak self] language in
+                self?.preferencesWindow?.title = L("환경 설정", "Preferences", language: language)
+            })
 
         let host = NSHostingController(rootView: view)
         host.sizingOptions = .preferredContentSize
