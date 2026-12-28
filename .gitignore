@@ -20,3 +20,6 @@ Desktop.ini
 ## macOS (Swift)
 macos/.build/
 macos/build/
+
+## Python
+__pycache__/

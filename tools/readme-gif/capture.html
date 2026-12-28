@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- capture.py copies this next to site.capture.js and story.js and puts the assets folder in for {{ASSETS}} -->
+<script>
+  var Q = new URLSearchParams(location.search);
+  document.documentElement.lang = Q.get("lang") || "ko";
+  window.fetch = function () { return Promise.reject(new Error("offline")); };
+</script>
+<link rel="stylesheet" href="{{ASSETS}}/site.css">
+<style>
+  html, body { margin: 0; background: #2f73d6; overflow: hidden; }
+  #root { width: 860px; border: 0; border-radius: 0; box-shadow: none; }
+</style>
+</head>
+<body>
+<div id="root" class="demo"></div>
+<script src="site.capture.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
