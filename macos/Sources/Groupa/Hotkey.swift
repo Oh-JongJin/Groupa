@@ -85,6 +85,52 @@ enum Hotkey {
         return common ? .commonShortcut : .none
     }
 
+    /// What a key pressed in the hotkey box of the preferences means.
+    enum Pressed: Equatable {
+        /// Esc: leave the box as it was.
+        case cancel
+        case combination(modifiers: String, key: String)
+        /// No Ctrl, Option or Cmd with it: Shift+G alone would be typing a capital G.
+        case needsModifier
+        /// A key the hotkey can't be (Tab, the arrows, punctuation).
+        case unsupportedKey
+    }
+
+    static func pressed(keyCode: UInt16, flags: NSEvent.ModifierFlags) -> Pressed {
+        if keyCode == 53 { return .cancel } // Esc
+        guard let name = keyName(for: keyCode) else { return .unsupportedKey }
+        guard !flags.intersection([.control, .option, .command]).isEmpty else { return .needsModifier }
+        return .combination(modifiers: modifierString(flags), key: name)
+    }
+
+    /// On a Mac's own keyboard F1-F12 are brightness, volume and so on unless fn is held with them, or
+    /// "Use F1, F2, etc. keys as standard function keys" is turned on in the keyboard settings.
+    static var functionKeysNeedFn: Bool {
+        let global = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)
+        return (global?["com.apple.keyboard.fnState"] as? Bool) != true
+    }
+
+    /// The line under the hotkey box while it waits for a combination: what to press, or, after a key
+    /// that was not taken (`rejected`), why nothing happened.
+    static func recordingHint(after rejected: Pressed?, language: String, functionKeysNeedFn: Bool) -> String {
+        switch rejected {
+        case .needsModifier?:
+            return L("글자나 숫자만으로는 단축키가 되지 않습니다.\n⌃ Control, ⌥ Option, ⌘ Command 중 하나 이상과 함께 누르세요.",
+                     "A key on its own can't be the hotkey.\nHold at least one of ⌃ Control, ⌥ Option, ⌘ Command with it.",
+                     language: language)
+        case .unsupportedKey?:
+            return L("이 키는 단축키로 쓸 수 없습니다.\n글자, 숫자, Space, F1~F12 중에서 고르세요.",
+                     "This key can't be used in the hotkey.\nUse a letter, a digit, Space or F1–F12.",
+                     language: language)
+        default:
+            let hint = L("⌃ Control, ⌥ Option, ⌘ Command 중 하나 이상과 함께 누르세요. Esc를 누르면 취소됩니다.",
+                         "Hold at least one of ⌃ Control, ⌥ Option, ⌘ Command with the key. Esc cancels.",
+                         language: language)
+            guard functionKeysNeedFn else { return hint }
+            return hint + "\n" + L("F1~F12는 fn 키도 함께 누르세요.", "For F1–F12, hold fn as well.", language: language)
+        }
+    }
+
     /// "Ctrl+Shift" + "G" -> "⌃⇧G"
     static func format(modifiers: String, key: String) -> String {
         let set = parts(modifiers)
