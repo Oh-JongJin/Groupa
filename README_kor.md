@@ -40,6 +40,22 @@
 - **다크·라이트, 한국어·영어**: 환경 설정에서 고르거나 시스템 설정을 따르게 둡니다.
 - **수집하는 정보 없음**: 설정과 앱 목록은 내 컴퓨터에만 저장됩니다. 네트워크는 업데이트 확인과 내려받기에만, GitHub로만 연결하고 끌 수 있습니다.
 
+## 스크린샷
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot_dark_kor.png" />
+    <img src="docs/screenshot_light_kor.png" alt="Windows의 Groupa 팝업. 왼쪽은 그룹 탭과 앱마다 붙은 숫자 키, 키보드로 고른 줄이 보이는 모습이고, 오른쪽은 모든 그룹에서 이름으로 찾는 모습입니다." width="760" />
+  </picture>
+</p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot_settings_dark_kor.png" />
+    <img src="docs/screenshot_settings_light_kor.png" alt="그룹의 앱 목록을 보여 주는 그룹 설정 창과, 테마·언어·단축키·업데이트를 정하는 환경 설정 창." width="760" />
+  </picture><br />
+  <sub>Windows 앱의 모습입니다. 목록은 예시입니다.</sub>
+</p>
+
 ## 설치
 
 설치 프로그램이 없습니다. [최신 릴리스](https://github.com/Oh-JongJin/Groupa/releases/latest)에서 받아 압축을 풀고 실행하면 됩니다.
