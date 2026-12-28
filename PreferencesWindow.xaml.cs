@@ -257,8 +257,17 @@ public partial class PreferencesWindow : Window
             Key.DeadCharProcessed => e.DeadCharProcessedKey,
             _ => e.Key
         };
-        if (HotkeyKeyPressed(key, Keyboard.Modifiers)) e.Handled = true;
+        var modifiers = WithWindowsKey(Keyboard.Modifiers,
+            Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin));
+        if (HotkeyKeyPressed(key, modifiers)) e.Handled = true;
     }
+
+    /// <summary>
+    /// The modifiers held, the Windows key among them: <see cref="Keyboard.Modifiers"/> only ever reports
+    /// Ctrl, Alt and Shift, so Win+K looked like K alone and was not taken.
+    /// </summary>
+    internal static ModifierKeys WithWindowsKey(ModifierKeys modifiers, bool windowsKeyDown) =>
+        windowsKeyDown ? modifiers | ModifierKeys.Windows : modifiers;
 
     /// <summary>A key pressed in the hotkey box, with the modifiers held.</summary>
     /// <returns>False: the key is left to the window (Tab moves the focus on).</returns>

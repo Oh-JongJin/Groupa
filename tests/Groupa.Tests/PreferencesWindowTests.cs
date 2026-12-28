@@ -247,6 +247,28 @@ public class PreferencesWindowTests : TempDataTestBase
     }
 
     [Fact]
+    public void TheWindowsKeyCountsAsAModifier()
+    {
+        // WPF leaves it out of Keyboard.Modifiers, so the box adds it from the key's own state
+        Assert.Equal(ModifierKeys.Windows, PreferencesWindow.WithWindowsKey(ModifierKeys.None, true));
+        Assert.Equal(ModifierKeys.Windows | ModifierKeys.Shift,
+            PreferencesWindow.WithWindowsKey(ModifierKeys.Shift, true));
+        Assert.Equal(ModifierKeys.Control, PreferencesWindow.WithWindowsKey(ModifierKeys.Control, false));
+
+        WithWindow("en", window =>
+        {
+            string Field(string name) => (string)typeof(PreferencesWindow)
+                .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
+
+            Assert.True(window.HotkeyKeyPressed(Key.K, ModifierKeys.Windows | ModifierKeys.Shift));
+            Assert.Equal("Shift+Win", Field("_hotkeyModifiers"));
+            Assert.Equal("K", Field("_hotkeyKey"));
+            // taken: no "a key on its own" note
+            Assert.DoesNotContain("on its own", window.TxtHotkeyError.Text);
+        });
+    }
+
+    [Fact]
     public void KeysThatAreNotAChoiceSayNothing()
     {
         WithWindow("en", window =>
