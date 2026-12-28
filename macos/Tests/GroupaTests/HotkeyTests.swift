@@ -49,6 +49,16 @@ final class HotkeyTests: XCTestCase {
         XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_G), flags: []), .needsModifier)
         XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_G), flags: .shift), .needsModifier)
         XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_F5), flags: []), .needsModifier)
+        // An F key arrives with .function even when fn is not held
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_F5), flags: .function), .needsModifier)
+
+        // fn held as if it were a modifier: it can't be one, and the box says that
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_1), flags: .function), .fnIsNotAModifier)
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_G), flags: [.function, .shift]), .fnIsNotAModifier)
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_Space), flags: .function), .fnIsNotAModifier)
+        // With a real modifier the combination is taken, without fn in it
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_K), flags: [.function, .control]),
+                       .combination(modifiers: "Ctrl", key: "K"))
 
         // Keys a hotkey can't be, with or without a modifier
         XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_Tab), flags: .control), .unsupportedKey)
@@ -64,10 +74,16 @@ final class HotkeyTests: XCTestCase {
         XCTAssertTrue(waiting.contains("⌘ Command") && waiting.contains("Esc"), waiting)
         XCTAssertFalse(waiting.contains("fn"))
         XCTAssertTrue(Hotkey.recordingHint(after: nil, language: "en", functionKeysNeedFn: true).contains("fn"))
-        XCTAssertTrue(Hotkey.recordingHint(after: nil, language: "ko", functionKeysNeedFn: true).contains("fn 키"))
+        let withFn = Hotkey.recordingHint(after: nil, language: "ko", functionKeysNeedFn: true)
+        XCTAssertTrue(withFn.contains("fn 키") && withFn.contains("포함되지 않습니다"), withFn)
 
         let alone = Hotkey.recordingHint(after: .needsModifier, language: "ko", functionKeysNeedFn: true)
         XCTAssertTrue(alone.contains("단축키가 되지 않습니다") && alone.contains("⌃ Control"), alone)
+        let fn = Hotkey.recordingHint(after: .fnIsNotAModifier, language: "ko", functionKeysNeedFn: true)
+        XCTAssertTrue(fn.contains("fn") && fn.contains("쓸 수 없습니다") && fn.contains("⌘ Command"), fn)
+        XCTAssertNotEqual(fn, alone)
+        XCTAssertTrue(Hotkey.recordingHint(after: .fnIsNotAModifier, language: "en", functionKeysNeedFn: false)
+            .contains("can't be part of the hotkey"))
         let unknown = Hotkey.recordingHint(after: .unsupportedKey, language: "en", functionKeysNeedFn: true)
         XCTAssertTrue(unknown.contains("can't be used") && unknown.contains("F1–F12"), unknown)
         XCTAssertNotEqual(alone, Hotkey.recordingHint(after: nil, language: "ko", functionKeysNeedFn: true))
