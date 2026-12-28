@@ -17,6 +17,8 @@ struct PreferencesView: View {
     @State private var update = UpdateChecker.shared.available
     @State private var checkingUpdate = false
     @State private var updateStatus: UpdateStatus?
+    /// The hotkey box is waiting for a combination: its own hint stands where the notes on the current one do.
+    @State private var recordingHotkey = false
 
     /// What the last "Check now" found. Kept as this and not as its sentence, which depends on the language.
     private enum UpdateStatus {
@@ -144,8 +146,10 @@ struct PreferencesView: View {
                         Text(T("단축키", "Hotkey"))
                         VStack(alignment: .leading, spacing: 6) {
                             HotkeyRecorder(modifiers: $prefs.hotkeyModifiers, key: $prefs.hotkeyKey,
-                                           language: prefs.language)
-                            if showsHotkeyProblem {
+                                           isRecording: $recordingHotkey, language: prefs.language)
+                            if recordingHotkey {
+                                // (the recorder says what to press)
+                            } else if showsHotkeyProblem {
                                 // Right under the hotkey box so it is clear which setting it means
                                 Text(T("이 조합은 단축키로 쓸 수 없습니다.\n단축키 칸을 눌러 다른 조합을 입력하세요.",
                                        "This combination can't be used as a hotkey.\nClick the hotkey box and press another one."))
@@ -211,24 +215,36 @@ struct PreferencesView: View {
     }
 }
 
-/// Click, then press a key combination (with Ctrl, Option or Cmd). Esc cancels.
+/// Click, then press a key combination (with Ctrl, Option or Cmd). Esc cancels. While it waits it says
+/// what to press, and after a key it did not take, why.
 private struct HotkeyRecorder: View {
     @Binding var modifiers: String
     @Binding var key: String
+    @Binding var isRecording: Bool
     /// The language the preferences window is showing.
     let language: String
 
-    @State private var isRecording = false
     @State private var monitor: Any?
+    /// The last key pressed was not taken, for this reason.
+    @State private var rejected: Hotkey.Pressed?
 
     var body: some View {
-        Button {
-            isRecording ? stop() : start()
-        } label: {
-            Text(isRecording
-                 ? L("원하는 키 조합을 누르세요", "Press the desired key combination", language: language)
-                 : Hotkey.format(modifiers: modifiers, key: key))
-                .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                isRecording ? stop() : start()
+            } label: {
+                Text(isRecording
+                     ? L("원하는 키 조합을 누르세요", "Press the desired key combination", language: language)
+                     : Hotkey.format(modifiers: modifiers, key: key))
+                    .frame(maxWidth: .infinity)
+            }
+            if isRecording {
+                Text(Hotkey.recordingHint(after: rejected, language: language,
+                                          functionKeysNeedFn: Hotkey.functionKeysNeedFn))
+                    .font(.caption)
+                    .foregroundStyle(rejected == nil ? Color.secondary : Color.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .onDisappear(perform: stop)
     }
@@ -236,19 +252,20 @@ private struct HotkeyRecorder: View {
     private func start() {
         // The current global hotkey would swallow its own combination while recording.
         HotkeyManager.shared.unregister()
+        rejected = nil
         isRecording = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 53 { // Esc
+            switch Hotkey.pressed(keyCode: event.keyCode, flags: event.modifierFlags) {
+            case .cancel:
                 stop()
-                return nil
+            case .combination(let mods, let name):
+                modifiers = mods
+                key = name
+                stop()
+            case let other:
+                // Not taken: the hint under the box says why, instead of nothing happening
+                rejected = other
             }
-            // Needs Ctrl, Option or Cmd: Shift+G alone would be typing a capital G.
-            guard !event.modifierFlags.intersection([.control, .option, .command]).isEmpty,
-                  let name = Hotkey.keyName(for: event.keyCode) else { return nil }
-            let mods = Hotkey.modifierString(event.modifierFlags)
-            modifiers = mods
-            key = name
-            stop()
             return nil
         }
     }
@@ -259,5 +276,6 @@ private struct HotkeyRecorder: View {
         }
         monitor = nil
         isRecording = false
+        rejected = nil
     }
 }

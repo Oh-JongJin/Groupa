@@ -37,6 +37,42 @@ final class HotkeyTests: XCTestCase {
         XCTAssertEqual(Hotkey.carbonModifiers(""), 0)
     }
 
+    func testAKeyPressedInTheHotkeyBox() {
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_G), flags: [.control, .shift]),
+                       .combination(modifiers: "Ctrl+Shift", key: "G"))
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_F1), flags: [.command, .function]),
+                       .combination(modifiers: "Cmd", key: "F1"), "fn held for an F key is not a modifier of its own")
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_Space), flags: .option),
+                       .combination(modifiers: "Alt", key: "Space"))
+
+        // A letter alone, or with Shift, would be typing: not taken, and the box says so
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_G), flags: []), .needsModifier)
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_ANSI_G), flags: .shift), .needsModifier)
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_F5), flags: []), .needsModifier)
+
+        // Keys a hotkey can't be, with or without a modifier
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_Tab), flags: .control), .unsupportedKey)
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_LeftArrow), flags: []), .unsupportedKey)
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_Return), flags: .command), .unsupportedKey)
+
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_Escape), flags: []), .cancel)
+        XCTAssertEqual(Hotkey.pressed(keyCode: UInt16(kVK_Escape), flags: .command), .cancel)
+    }
+
+    func testTheHintSaysWhatToPressAndWhyAKeyWasNotTaken() {
+        let waiting = Hotkey.recordingHint(after: nil, language: "en", functionKeysNeedFn: false)
+        XCTAssertTrue(waiting.contains("⌘ Command") && waiting.contains("Esc"), waiting)
+        XCTAssertFalse(waiting.contains("fn"))
+        XCTAssertTrue(Hotkey.recordingHint(after: nil, language: "en", functionKeysNeedFn: true).contains("fn"))
+        XCTAssertTrue(Hotkey.recordingHint(after: nil, language: "ko", functionKeysNeedFn: true).contains("fn 키"))
+
+        let alone = Hotkey.recordingHint(after: .needsModifier, language: "ko", functionKeysNeedFn: true)
+        XCTAssertTrue(alone.contains("단축키가 되지 않습니다") && alone.contains("⌃ Control"), alone)
+        let unknown = Hotkey.recordingHint(after: .unsupportedKey, language: "en", functionKeysNeedFn: true)
+        XCTAssertTrue(unknown.contains("can't be used") && unknown.contains("F1–F12"), unknown)
+        XCTAssertNotEqual(alone, Hotkey.recordingHint(after: nil, language: "ko", functionKeysNeedFn: true))
+    }
+
     func testFormat() {
         XCTAssertEqual(Hotkey.format(modifiers: "Ctrl+Shift", key: "G"), "⌃⇧G")
         XCTAssertEqual(Hotkey.format(modifiers: "Cmd+Alt", key: "D1"), "⌥⌘1")

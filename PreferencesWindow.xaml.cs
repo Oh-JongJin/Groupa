@@ -11,6 +11,8 @@ public partial class PreferencesWindow : Window
 {
     private readonly Preferences _prefs;
     private string _hotkeyModifiers;
+    /// <summary>The last key pressed in the hotkey box had no modifier with it and was not taken.</summary>
+    private bool _hotkeyKeyRejected;
     private string _hotkeyKey;
     // What the user wants for "Start with Windows"; the checkbox itself is cleared while it is disabled
     private bool _startWithWindows;
@@ -200,6 +202,14 @@ public partial class PreferencesWindow : Window
             _ => null
         };
 
+        // A key that was just pressed in the box and not taken: say why, instead of nothing happening
+        if (_hotkeyKeyRejected)
+        {
+            TxtHotkeyError.Text = T("HotkeyNeedsModifier");
+            TxtHotkeyError.Visibility = Visibility.Visible;
+            return;
+        }
+
         bool unavailable = ChkHotkeyEnabled.IsChecked == true
             && !HotkeyHelper.IsAvailable(_hotkeyModifiers, _hotkeyKey);
         TxtHotkeyError.Text = unavailable ? T("HotkeyUnavailable") : "";
@@ -230,6 +240,12 @@ public partial class PreferencesWindow : Window
     {
         HotkeyHelper.Resume();
         TxtHotkey.Text = HotkeyHelper.FormatHotkey(_hotkeyModifiers, _hotkeyKey);
+        if (_hotkeyKeyRejected)
+        {
+            // The note about the key that was not taken goes with the box's turn
+            _hotkeyKeyRejected = false;
+            UpdateHotkeyStatus();
+        }
     }
 
     private void TxtHotkey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -241,26 +257,29 @@ public partial class PreferencesWindow : Window
             Key.DeadCharProcessed => e.DeadCharProcessedKey,
             _ => e.Key
         };
-        var modifiers = Keyboard.Modifiers;
+        if (HotkeyKeyPressed(key, Keyboard.Modifiers)) e.Handled = true;
+    }
 
+    /// <summary>A key pressed in the hotkey box, with the modifiers held.</summary>
+    /// <returns>False: the key is left to the window (Tab moves the focus on).</returns>
+    internal bool HotkeyKeyPressed(Key key, ModifierKeys modifiers)
+    {
         // Tab and Shift+Tab keep moving the focus (keyboard users must be able to leave the box)
         if (key == Key.Tab && (modifiers & ~ModifierKeys.Shift) == ModifierKeys.None)
-            return;
-
-        e.Handled = true;
+            return false;
 
         // Esc: leave the box without changing the combination
         if (key == Key.Escape && modifiers == ModifierKeys.None)
         {
             BtnSave.Focus();
-            return;
+            return true;
         }
 
         // Ignore modifier-only presses and keys that have no name of their own
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
             or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin
             or Key.None or Key.System or Key.ImeProcessed or Key.DeadCharProcessed)
-            return;
+            return true;
 
         // Build modifier string
         var mods = new List<string>();
@@ -269,14 +288,22 @@ public partial class PreferencesWindow : Window
         if (modifiers.HasFlag(ModifierKeys.Shift)) mods.Add("Shift");
         if (modifiers.HasFlag(ModifierKeys.Windows)) mods.Add("Win");
 
-        if (mods.Count == 0) return; // Require at least one modifier
+        // At least one modifier: a key alone is not taken, and the line under the box says so
+        if (mods.Count == 0)
+        {
+            _hotkeyKeyRejected = true;
+            UpdateHotkeyStatus();
+            return true;
+        }
 
+        _hotkeyKeyRejected = false;
         _hotkeyModifiers = string.Join("+", mods);
         _hotkeyKey = key.ToString();
 
         // Move focus away (ends the recording: text and our own hotkey are restored), then judge the choice
         BtnSave.Focus();
         UpdateHotkeyStatus();
+        return true;
     }
 
     private void BtnSave_Click(object sender, RoutedEventArgs e)

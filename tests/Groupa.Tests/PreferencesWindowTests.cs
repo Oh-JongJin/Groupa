@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using JumpListLauncher;
 using JumpListLauncher.Helpers;
@@ -209,6 +210,53 @@ public class PreferencesWindowTests : TempDataTestBase
 
             Assert.Equal(Strings.En["UpdateUpToDate"], window.TxtUpdateStatus.Text);
             Assert.Equal(Visibility.Visible, window.TxtUpdateStatus.Visibility);
+        });
+    }
+
+    // === The hotkey box: a key that is not taken says why ===
+
+    [Fact]
+    public void AKeyAloneIsNotTakenAndTheBoxSaysWhy()
+    {
+        WithWindow("ko", window =>
+        {
+            Assert.Equal(Visibility.Collapsed, window.TxtHotkeyError.Visibility);
+
+            Assert.True(window.HotkeyKeyPressed(Key.G, ModifierKeys.None));
+            Assert.Equal(Visibility.Visible, window.TxtHotkeyError.Visibility);
+            Assert.Equal(Strings.Ko["HotkeyNeedsModifier"], window.TxtHotkeyError.Text);
+
+            // In the language picked meanwhile, too
+            window.CmbLanguage.SelectedIndex = English;
+            Assert.Equal(Strings.En["HotkeyNeedsModifier"], window.TxtHotkeyError.Text);
+        });
+    }
+
+    [Fact]
+    public void ACombinationIsTakenAndTheNoteGoes()
+    {
+        WithWindow("en", window =>
+        {
+            window.HotkeyKeyPressed(Key.D5, ModifierKeys.None);
+            Assert.Equal(Visibility.Visible, window.TxtHotkeyError.Visibility);
+
+            Assert.True(window.HotkeyKeyPressed(Key.K, ModifierKeys.Control | ModifierKeys.Alt));
+            Assert.Equal(Visibility.Collapsed, window.TxtHotkeyError.Visibility);
+            Assert.Equal("", window.TxtHotkeyError.Text);
+        });
+    }
+
+    [Fact]
+    public void KeysThatAreNotAChoiceSayNothing()
+    {
+        WithWindow("en", window =>
+        {
+            // A modifier on its way down, Esc (leaves the box), Tab (moves on, and is left to the window)
+            Assert.True(window.HotkeyKeyPressed(Key.LeftCtrl, ModifierKeys.Control));
+            Assert.True(window.HotkeyKeyPressed(Key.Escape, ModifierKeys.None));
+            Assert.False(window.HotkeyKeyPressed(Key.Tab, ModifierKeys.None));
+            Assert.False(window.HotkeyKeyPressed(Key.Tab, ModifierKeys.Shift));
+            Assert.Equal(Visibility.Collapsed, window.TxtHotkeyError.Visibility);
         });
     }
 }
