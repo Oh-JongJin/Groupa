@@ -72,7 +72,7 @@ public static class WindowPositioner
     // Cursor position captured right before the popup is shown (before WPF window steals focus)
     private static POINT _startupCursorPos;
 
-    private static System.Windows.Rect? CachedButtonRect
+    internal static System.Windows.Rect? CachedButtonRect
     {
         get { lock (_rectLock) return _cachedButtonRect; }
         set { lock (_rectLock) _cachedButtonRect = value; }
@@ -107,18 +107,89 @@ public static class WindowPositioner
         }
         else
         {
-            // Hotkey etc.: refresh the cached rect in background; it usually finishes before Loaded.
-            _ = Task.Run(RefreshTaskbarButtonCache);
+            // Hotkey etc.: the popup is placed over our button, so where the button is now has to be
+            // known before the popup is shown. A popup built ahead of time is on screen within a few
+            // milliseconds, searching the taskbar takes tens: placed by the last known rect, it came up
+            // in the old place whenever the button had moved (the user moved it, or other apps opened
+            // or closed). So the button found last time is asked first, which takes a millisecond or two.
+            // The search still runs after that, as before: it is what notices a button that was replaced.
+            var asked = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ask = AskButton;
+            var search = Task.Run(() =>
+            {
+                try
+                {
+                    var rect = ask();
+                    if (rect.HasValue) CachedButtonRect = rect;
+                    asked.TrySetResult(rect.HasValue);
+                }
+                catch
+                {
+                    asked.TrySetResult(false);
+                }
+                RefreshTaskbarButtonCache();
+            });
+            LastSearch = search;
+
+            // Asking takes 1 to 3 ms (measured). Should it ever take much longer, or the button can't be
+            // asked (first time, or it is gone) and the search has to be waited for instead, the popup is
+            // not held back for long: past these limits it opens where the button was last seen, as it
+            // used to.
+            var limit = Task.Delay(LookupWaitMs);
+            if (await Task.WhenAny(asked.Task, Task.Delay(AskWaitMs)) == asked.Task && !asked.Task.Result)
+                await Task.WhenAny(search, limit);
         }
     }
+
+    /// <summary>How long a popup opened by the hotkey waits for the known button to say where it is.</summary>
+    internal static int AskWaitMs { get; set; } = 30;
+
+    /// <summary>How long it waits in all when the taskbar has to be searched for the button.</summary>
+    internal static int LookupWaitMs { get; set; } = 100;
+
+    /// <summary>The taskbar search the last hotkey show started (tests wait for it).</summary>
+    internal static Task? LastSearch { get; private set; }
+
+    /// <summary>Searches the taskbar for this app's button. Replaced in tests, which have no such button.</summary>
+    internal static Func<System.Windows.Rect?> FindButton { get; set; } = FindTaskbarButtonRect;
+
+    /// <summary>Asks the button found by the last search where it is now. Replaced in tests.</summary>
+    internal static Func<System.Windows.Rect?> AskButton { get; set; } = AskKeptButton;
 
     /// <summary>
     /// Search the taskbar for this app's button and cache its rect. Safe to call from a background thread.
     /// </summary>
     public static void RefreshTaskbarButtonCache()
     {
-        var rect = FindTaskbarButtonRect();
+        var rect = FindButton();
         if (rect.HasValue) CachedButtonRect = rect;
+    }
+
+    // Our button as the last search found it. Only used on worker threads (UIA must stay off the UI thread).
+    private static AutomationElement? _buttonElement;
+
+    /// <summary>
+    /// Where the button found by the last search is now, or null if it can't tell any more (it is gone,
+    /// or stands for another app now): the taskbar has to be searched then.
+    /// </summary>
+    private static System.Windows.Rect? AskKeptButton()
+    {
+        var element = Volatile.Read(ref _buttonElement);
+        if (element == null) return null;
+        try
+        {
+            string exeName = Process.GetCurrentProcess().ProcessName;
+            var current = element.Current;
+            string name = current.Name ?? "";
+            var rect = current.BoundingRectangle;
+            if (name.Contains(exeName, StringComparison.OrdinalIgnoreCase)
+                && !rect.IsEmpty && rect.Width > 0 && rect.Height > 0)
+                return rect;
+        }
+        catch { }
+
+        Interlocked.CompareExchange(ref _buttonElement, null, element);
+        return null;
     }
 
     /// <summary>
@@ -515,7 +586,10 @@ public static class WindowPositioner
                         {
                             var rect = el.Current.BoundingRectangle;
                             if (!rect.IsEmpty && rect.Width > 0 && rect.Height > 0)
+                            {
+                                Volatile.Write(ref _buttonElement, el);
                                 return rect;
+                            }
                         }
                     }
                     catch { continue; }
@@ -545,7 +619,10 @@ public static class WindowPositioner
                     {
                         var rect = el.Current.BoundingRectangle;
                         if (!rect.IsEmpty && rect.Width > 0 && rect.Height > 0)
+                        {
+                            Volatile.Write(ref _buttonElement, el);
                             return rect;
+                        }
                     }
                 }
                 catch { continue; }
