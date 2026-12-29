@@ -12,7 +12,8 @@ public partial class PreferencesWindow : Window
     private readonly Preferences _prefs;
     private string _hotkeyModifiers;
     /// <summary>The last key pressed in the hotkey box had no modifier with it and was not taken.</summary>
-    private bool _hotkeyKeyRejected;
+    /// <summary>The key just pressed in the hotkey box was not taken: the text (a Strings key) that says why.</summary>
+    private string? _hotkeyRejected;
     private string _hotkeyKey;
     // What the user wants for "Start with Windows"; the checkbox itself is cleared while it is disabled
     private bool _startWithWindows;
@@ -124,7 +125,11 @@ public partial class PreferencesWindow : Window
         };
 
         // Closed while the hotkey box still had the focus
-        Closed += (_, _) => HotkeyHelper.Resume();
+        Closed += (_, _) =>
+        {
+            WinKeyBlocker.Stop();
+            HotkeyHelper.Resume();
+        };
     }
 
     /// <summary>Every text of this window, in the language picked in it.</summary>
@@ -203,9 +208,9 @@ public partial class PreferencesWindow : Window
         };
 
         // A key that was just pressed in the box and not taken: say why, instead of nothing happening
-        if (_hotkeyKeyRejected)
+        if (_hotkeyRejected is { } reason)
         {
-            TxtHotkeyError.Text = T("HotkeyNeedsModifier");
+            TxtHotkeyError.Text = T(reason);
             TxtHotkeyError.Visibility = Visibility.Visible;
             return;
         }
@@ -234,18 +239,27 @@ public partial class PreferencesWindow : Window
     {
         HotkeyHelper.Suspend();
         TxtHotkey.Text = T("HotkeyHint");
+        // The Win key would open the Start menu (or Cast, the Explorer…) and take the keyboard away from
+        // the box. Held back for as long as the box is waiting, it only brings up the note about itself.
+        WinKeyBlocker.Start(() => Dispatcher.BeginInvoke(() =>
+        {
+            if (TxtHotkey.IsKeyboardFocused) HotkeyKeyPressed(Key.LWin, ModifierKeys.Windows);
+        }));
     }
 
     private void TxtHotkey_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        WinKeyBlocker.Stop();
         HotkeyHelper.Resume();
         TxtHotkey.Text = HotkeyHelper.FormatHotkey(_hotkeyModifiers, _hotkeyKey);
-        if (_hotkeyKeyRejected)
+        if (_hotkeyRejected == NeedsModifier)
         {
             // The note about the key that was not taken goes with the box's turn
-            _hotkeyKeyRejected = false;
+            _hotkeyRejected = null;
             UpdateHotkeyStatus();
         }
+        // The note about the Win key stays. Where the key could not be held back (WinKeyBlocker), it takes
+        // the focus away itself (Start, or whatever Windows opens), and the note is there on coming back.
     }
 
     private void TxtHotkey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -257,8 +271,20 @@ public partial class PreferencesWindow : Window
             Key.DeadCharProcessed => e.DeadCharProcessedKey,
             _ => e.Key
         };
-        if (HotkeyKeyPressed(key, Keyboard.Modifiers)) e.Handled = true;
+        // A Win key held back by WinKeyBlocker is down for the user, but not for the keyboard state
+        var modifiers = WithWindowsKey(Keyboard.Modifiers,
+            WinKeyBlocker.IsWinDown || Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin));
+        if (HotkeyKeyPressed(key, modifiers)) e.Handled = true;
     }
+
+    private const string NeedsModifier = "HotkeyNeedsModifier", NoWinKey = "HotkeyNoWinKey";
+
+    /// <summary>
+    /// The modifiers held, the Windows key among them: <see cref="Keyboard.Modifiers"/> only ever reports
+    /// Ctrl, Alt and Shift, so Win+K looked like K alone.
+    /// </summary>
+    internal static ModifierKeys WithWindowsKey(ModifierKeys modifiers, bool windowsKeyDown) =>
+        windowsKeyDown ? modifiers | ModifierKeys.Windows : modifiers;
 
     /// <summary>A key pressed in the hotkey box, with the modifiers held.</summary>
     /// <returns>False: the key is left to the window (Tab moves the focus on).</returns>
@@ -271,13 +297,25 @@ public partial class PreferencesWindow : Window
         // Esc: leave the box without changing the combination
         if (key == Key.Escape && modifiers == ModifierKeys.None)
         {
+            _hotkeyRejected = null;
             BtnSave.Focus();
+            UpdateHotkeyStatus();
+            return true;
+        }
+
+        // The Win key is not taken. Its combinations belong to Windows (Win+K opens Cast, Win+E the
+        // Explorer), which acts on them whatever this box does. Said on the key's own press: the rest
+        // of such a combination may never get here.
+        if (key is Key.LWin or Key.RWin || modifiers.HasFlag(ModifierKeys.Windows))
+        {
+            _hotkeyRejected = NoWinKey;
+            UpdateHotkeyStatus();
             return true;
         }
 
         // Ignore modifier-only presses and keys that have no name of their own
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
-            or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin
+            or Key.LeftAlt or Key.RightAlt
             or Key.None or Key.System or Key.ImeProcessed or Key.DeadCharProcessed)
             return true;
 
@@ -286,17 +324,16 @@ public partial class PreferencesWindow : Window
         if (modifiers.HasFlag(ModifierKeys.Control)) mods.Add("Ctrl");
         if (modifiers.HasFlag(ModifierKeys.Alt)) mods.Add("Alt");
         if (modifiers.HasFlag(ModifierKeys.Shift)) mods.Add("Shift");
-        if (modifiers.HasFlag(ModifierKeys.Windows)) mods.Add("Win");
 
         // At least one modifier: a key alone is not taken, and the line under the box says so
         if (mods.Count == 0)
         {
-            _hotkeyKeyRejected = true;
+            _hotkeyRejected = NeedsModifier;
             UpdateHotkeyStatus();
             return true;
         }
 
-        _hotkeyKeyRejected = false;
+        _hotkeyRejected = null;
         _hotkeyModifiers = string.Join("+", mods);
         _hotkeyKey = key.ToString();
 
