@@ -76,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
 
         applyPreferences()
+        LoginItem.restoreAfterUpdate()
         handleDebugArguments()
     }
 
@@ -576,6 +577,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                           + "\n" + error.localizedDescription)
             return
         }
+        LoginItem.remember(enabled)
         if enabled && LoginItem.needsApproval {
             let alert = NSAlert()
             alert.messageText = L("로그인 항목에서 Groupa를 허용해 주세요.", "Allow Groupa in Login Items.")
