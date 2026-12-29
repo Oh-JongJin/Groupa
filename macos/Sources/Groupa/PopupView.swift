@@ -262,12 +262,16 @@ private struct FooterButtonStyle: ButtonStyle {
 
         private var foreground: AnyShapeStyle {
             if highlighted { return AnyShapeStyle(Color.white) }
-            if prominent { return AnyShapeStyle(Color.accentColor) }
+            // Not the accent colour as text: blue on the dark popup was hard to read. The tint is in the fill.
+            if prominent { return AnyShapeStyle(.primary) }
             return AnyShapeStyle(isHovered ? .primary : .secondary)
         }
 
         private var fill: Color {
             if highlighted { return .accentColor }
+            if prominent {
+                return Color.accentColor.opacity(configuration.isPressed ? 0.45 : (isHovered ? 0.35 : 0.22))
+            }
             return Color.primary.opacity(configuration.isPressed ? 0.18 : (isHovered ? 0.1 : 0))
         }
 
