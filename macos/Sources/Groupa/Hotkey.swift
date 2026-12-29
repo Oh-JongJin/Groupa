@@ -45,6 +45,11 @@ enum Hotkey {
         return result
     }
 
+    /// "F1" to "F12"
+    private static func isFunctionKey(_ name: String) -> Bool {
+        name.count >= 2 && name.uppercased().hasPrefix("F") && Int(name.dropFirst()) != nil
+    }
+
     /// A combination that registers fine but takes a key away from typing or from shortcuts used everywhere.
     enum Risk {
         case none
@@ -58,7 +63,7 @@ enum Hotkey {
         let mods = parts(modifiers).map { $0 == "win" ? "cmd" : $0 }
         let set = Set(mods)
         let name = key.uppercased()
-        let isFunctionKey = name.count >= 2 && name.hasPrefix("F") && Int(name.dropFirst()) != nil
+        let isFunctionKey = Hotkey.isFunctionKey(name)
         let isDigit = name.count == 2 && name.hasPrefix("D") && name.last!.isNumber
 
         if isFunctionKey { return .none }
@@ -92,6 +97,9 @@ enum Hotkey {
         case combination(modifiers: String, key: String)
         /// No Ctrl, Option or Cmd with it: Shift+G alone would be typing a capital G.
         case needsModifier
+        /// fn (🌐) was the only key held with it. A global hotkey can't have fn in it, and macOS keeps
+        /// fn+Q, fn+F and others for itself.
+        case fnIsNotAModifier
         /// A key the hotkey can't be (Tab, the arrows, punctuation).
         case unsupportedKey
     }
@@ -99,7 +107,10 @@ enum Hotkey {
     static func pressed(keyCode: UInt16, flags: NSEvent.ModifierFlags) -> Pressed {
         if keyCode == 53 { return .cancel } // Esc
         guard let name = keyName(for: keyCode) else { return .unsupportedKey }
-        guard !flags.intersection([.control, .option, .command]).isEmpty else { return .needsModifier }
+        guard !flags.intersection([.control, .option, .command]).isEmpty else {
+            // F1-F12 come with .function whether fn is held or not, so it says nothing there
+            return flags.contains(.function) && !isFunctionKey(name) ? .fnIsNotAModifier : .needsModifier
+        }
         return .combination(modifiers: modifierString(flags), key: name)
     }
 
@@ -118,6 +129,10 @@ enum Hotkey {
             return L("글자나 숫자만으로는 단축키가 되지 않습니다.\n⌃ Control, ⌥ Option, ⌘ Command 중 하나 이상과 함께 누르세요.",
                      "A key on its own can't be the hotkey.\nHold at least one of ⌃ Control, ⌥ Option, ⌘ Command with it.",
                      language: language)
+        case .fnIsNotAModifier?:
+            return L("fn(🌐) 키는 단축키에 쓸 수 없습니다.\n⌃ Control, ⌥ Option, ⌘ Command 중 하나 이상과 함께 누르세요.",
+                     "The fn (🌐) key can't be part of the hotkey.\nHold at least one of ⌃ Control, ⌥ Option, ⌘ Command with the key.",
+                     language: language)
         case .unsupportedKey?:
             return L("이 키는 단축키로 쓸 수 없습니다.\n글자, 숫자, Space, F1~F12 중에서 고르세요.",
                      "This key can't be used in the hotkey.\nUse a letter, a digit, Space or F1–F12.",
@@ -127,7 +142,9 @@ enum Hotkey {
                          "Hold at least one of ⌃ Control, ⌥ Option, ⌘ Command with the key. Esc cancels.",
                          language: language)
             guard functionKeysNeedFn else { return hint }
-            return hint + "\n" + L("F1~F12는 fn 키도 함께 누르세요.", "For F1–F12, hold fn as well.", language: language)
+            return hint + "\n" + L("F1~F12를 쓸 때는 fn 키도 함께 누르세요. fn은 단축키에 포함되지 않습니다.",
+                                   "For F1–F12, hold fn as well. fn itself is not part of the hotkey.",
+                                   language: language)
         }
     }
 
