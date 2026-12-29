@@ -146,6 +146,7 @@ public partial class MainWindow : Window
         {
             _motion = Motion.None;
             StopFrames();
+            OutsideDragWatcher.Stop(this);
         };
         SizeChanged += MainWindow_SizeChanged;
     }
@@ -410,6 +411,10 @@ public partial class MainWindow : Window
         PrepareShowMotion();
         Show();
         Activate();
+
+        // Dragging a taskbar button (ours included) takes the focus from nobody, so nothing would close
+        // the popup: it would stay over the place the button was dragged away from
+        OutsideDragWatcher.Start(this, () => Dispatcher.BeginInvoke(() => SafeClose()));
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
