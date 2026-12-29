@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Win32;
 
 namespace JumpListLauncher.Helpers;
@@ -11,9 +12,18 @@ public static class Autostart
     /// <summary>Command line argument of the Run entry: start resident, don't show the popup.</summary>
     public const string StartupArg = "--startup";
 
-    private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    /// <summary>
+    /// Tests point this at a throwaway key under HKCU, so they never read or write the real startup entry.
+    /// </summary>
+    internal static string? KeyRootOverride { get; set; }
+
+    private static string RunKeyPath => KeyRootOverride is { } root
+        ? root + @"\Run"
+        : @"Software\Microsoft\Windows\CurrentVersion\Run";
     // Where Task Manager / Settings > Startup apps record that the user switched an entry off
-    private const string ApprovedKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private static string ApprovedKeyPath => KeyRootOverride is { } root
+        ? root + @"\StartupApproved\Run"
+        : @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     private const string ValueName = "Groupa";
 
     private static string Command => $"\"{UpdateInstaller.ExePath}\" {StartupArg}";
@@ -93,5 +103,50 @@ public static class Autostart
                 run.SetValue(ValueName, Command, RegistryValueKind.String);
         }
         catch { }
+    }
+
+    /// <summary>
+    /// Called by a second instance once it has handed its request to the resident one (Program.Main).
+    /// Groupa keeps running when its exe is moved to another folder, and starting it from the new place
+    /// only reaches that running instance, which still knows the old path: <see cref="RepairPath"/> never
+    /// runs for the new one. The entry would keep pointing at a file that is gone, and Groupa would not
+    /// start at the next sign-in. This exe is where the user starts Groupa from now: point the entry here.
+    /// An entry whose exe still exists is left alone (this is then a second copy, not the moved one).
+    /// </summary>
+    public static void RepairAfterMove()
+    {
+        try
+        {
+            string? current;
+            using (var run = Registry.CurrentUser.OpenSubKey(RunKeyPath))
+                current = run?.GetValue(ValueName) as string;
+            // Nearly always false, and decided without loading anything else: this process is about to exit
+            if (!IsLeftBehind(current, UpdateInstaller.ExePath, File.Exists)) return;
+
+            // The option was turned off outside the preferences window: the next sign-in removes the entry
+            var prefs = PreferencesHelper.Load();
+            if (!(prefs.RunInBackground && prefs.StartWithWindows)) return;
+
+            using var writable = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+            writable?.SetValue(ValueName, Command, RegistryValueKind.String);
+        }
+        catch { }
+    }
+
+    /// <summary>The entry starts an exe that is no longer there, and that exe is not this one.</summary>
+    internal static bool IsLeftBehind(string? command, string thisExe, Func<string, bool> exists)
+    {
+        var exe = ExeOf(command);
+        return exe != null && thisExe.Length > 0
+            && !string.Equals(exe, thisExe, StringComparison.OrdinalIgnoreCase)
+            && !exists(exe);
+    }
+
+    /// <summary>The exe a Run entry starts: the quoted path it begins with, the only form Groupa writes.</summary>
+    internal static string? ExeOf(string? command)
+    {
+        if (command == null || command.Length < 3 || command[0] != '"') return null;
+        int end = command.IndexOf('"', 1);
+        return end > 1 ? command[1..end] : null;
     }
 }

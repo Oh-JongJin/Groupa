@@ -13,7 +13,12 @@ public static class Program
         // If Groupa is already running in background mode, forward the request (show popup, or a
         // jump-list command such as --clear-cache) in ~1ms and exit immediately.
         if (Helpers.InstanceSignals.TrySignal(args))
+        {
+            // After the signal, so the popup doesn't wait for it: if the exe was moved while Groupa kept
+            // running, the "Start with Windows" entry still points at the old place
+            Helpers.Autostart.RepairAfterMove();
             return;
+        }
 
         // 2. Normal startup: run full WPF App
         RunApp();
